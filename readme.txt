@@ -2,7 +2,7 @@
 Contributors: bristleconeit
 Tags: documentation, knowledge base, docs, feed, content sync
 Requires at least: 6.4
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.3
 Stable tag: 1.1.0
 License: GPLv2 or later
