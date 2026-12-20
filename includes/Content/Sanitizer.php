@@ -235,7 +235,7 @@ final class Sanitizer {
 		}
 
 		foreach ( (array) ( $rule['patterns'] ?? array() ) as $pattern ) {
-			$regex = '~' . str_replace( '~', '\\~', (string) $pattern ) . '~u';
+			$regex = '~' . str_replace( '~', '\\~', (string) $pattern ) . '~uD';
 
 			if ( 1 === @preg_match( $regex, $value ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a bad pattern simply fails closed.
 				return true;

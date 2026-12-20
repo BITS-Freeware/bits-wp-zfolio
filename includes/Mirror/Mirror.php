@@ -13,6 +13,7 @@ use Bristlecone\Zfolio\Cache;
 use Bristlecone\Zfolio\Connections;
 use Bristlecone\Zfolio\Render;
 use Bristlecone\Zfolio\Store;
+use Bristlecone\Zfolio\Sync;
 use WP_Post;
 
 /**
@@ -29,9 +30,24 @@ final class Mirror {
 	public const FLUSH       = 'bristlecone_zfolio_flush_rewrite';
 	public const HOOK        = 'bristlecone_zfolio_mirror';
 
-	private const META_NODE = '_bristlecone_zfolio_node';
-	private const META_CONN = '_bristlecone_zfolio_conn';
-	private const META_HASH = '_bristlecone_zfolio_hash';
+	private const META_NODE    = '_bristlecone_zfolio_node';
+	private const META_CONN    = '_bristlecone_zfolio_conn';
+	private const META_HASH    = '_bristlecone_zfolio_hash';
+	private const META_SLUG    = '_bristlecone_zfolio_slug';
+	private const META_NOINDEX = '_bristlecone_zfolio_noindex';
+	private const META_GEN     = '_bristlecone_zfolio_gen';
+
+	/**
+	 * How mirrored posts are written. A post written by an older version is
+	 * written again on the next reconcile. 2: brackets escaped in the text
+	 * copy, the wanted slug and noindex kept in meta.
+	 */
+	public const GENERATION = 2;
+
+	/**
+	 * Longest wait before reconciling again after a post couldn't be written.
+	 */
+	private const MAX_RETRY_WAIT = 6 * HOUR_IN_SECONDS;
 
 	/**
 	 * Most post writes in one run; the rest follow in a scheduled run.
@@ -51,6 +67,20 @@ final class Mirror {
 	private static array $done = array();
 
 	/**
+	 * Published mirrored posts by page id, per connection, this request.
+	 *
+	 * @var array<string,array<string,int>>
+	 */
+	private static array $targets = array();
+
+	/**
+	 * Mirrored posts whose content is being filtered, by placeholder.
+	 *
+	 * @var array<string,int>
+	 */
+	private static array $runs = array();
+
+	/**
 	 * Hook up.
 	 */
 	public static function register(): void {
@@ -59,11 +89,82 @@ final class Mirror {
 		add_action( 'bristlecone_zfolio_synced', array( self::class, 'reconcile' ) );
 		add_action( 'bristlecone_zfolio_status_changed', array( self::class, 'reconcile' ) );
 		add_action( self::HOOK, array( self::class, 'reconcile' ) );
+		add_filter( 'the_content', array( self::class, 'content_start' ), PHP_INT_MIN );
 		add_filter( 'the_content', array( self::class, 'content' ), PHP_INT_MAX );
 		add_filter( 'map_meta_cap', array( self::class, 'read_only' ), 10, 4 );
 		add_filter( 'bristlecone_zfolio_page_url', array( self::class, 'page_url' ), 5, 3 );
 		add_action( 'template_redirect', array( self::class, 'redirect_moved' ) );
 		add_filter( 'single_template_hierarchy', array( self::class, 'page_template' ) );
+		add_filter( 'wp_robots', array( self::class, 'robots' ) );
+		add_filter( 'wp_sitemaps_posts_query_args', array( self::class, 'sitemap_args' ), 10, 2 );
+	}
+
+	/**
+	 * Whether any connection mirrors its pages.
+	 */
+	public static function active(): bool {
+		foreach ( Connections::all() as $connection ) {
+			if ( ! empty( $connection['mirror'] ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * What already uses an address prefix on this site, for people, or ''
+	 * when nothing does. Rewrite rules for mirrored pages come before page
+	 * rules, so a prefix that a page, post type, or taxonomy already owns
+	 * would hide what is there.
+	 *
+	 * @param string $base Address prefix, such as "docs".
+	 */
+	public static function conflict( string $base ): string {
+		global $wp_rewrite;
+
+		$page = get_page_by_path( $base, OBJECT, 'page' );
+
+		if ( $page instanceof WP_Post && 'trash' !== $page->post_status ) {
+			/* translators: %s: page title. */
+			return sprintf( __( 'the page “%s”', 'bristlecone-zfolio' ), get_the_title( $page ) );
+		}
+
+		foreach ( get_post_types( array(), 'objects' ) as $type ) {
+			if ( self::TYPE === $type->name || false === $type->rewrite ) {
+				continue;
+			}
+
+			$slugs = array( strtok( trim( (string) ( $type->rewrite['slug'] ?? $type->name ), '/' ), '/' ) );
+
+			if ( is_string( $type->has_archive ) ) {
+				$slugs[] = strtok( trim( $type->has_archive, '/' ), '/' );
+			}
+
+			if ( in_array( $base, $slugs, true ) ) {
+				/* translators: %s: post type name. */
+				return sprintf( __( 'the post type “%s”', 'bristlecone-zfolio' ), $type->labels->name );
+			}
+		}
+
+		foreach ( get_taxonomies( array(), 'objects' ) as $taxonomy ) {
+			if ( false !== $taxonomy->rewrite && strtok( trim( (string) ( $taxonomy->rewrite['slug'] ?? $taxonomy->name ), '/' ), '/' ) === $base ) {
+				/* translators: %s: taxonomy name. */
+				return sprintf( __( 'the taxonomy “%s”', 'bristlecone-zfolio' ), $taxonomy->labels->name );
+			}
+		}
+
+		$reserved = array( rest_get_url_prefix(), 'wp-admin', 'wp-content', 'wp-includes', 'feed', 'embed' );
+
+		if ( $wp_rewrite instanceof \WP_Rewrite ) {
+			array_push( $reserved, $wp_rewrite->search_base, $wp_rewrite->comments_base, $wp_rewrite->pagination_base, $wp_rewrite->author_base );
+		}
+
+		if ( in_array( $base, $reserved, true ) ) {
+			return __( 'WordPress itself', 'bristlecone-zfolio' );
+		}
+
+		return '';
 	}
 
 	/**
@@ -76,9 +177,13 @@ final class Mirror {
 	}
 
 	/**
-	 * Register the post type.
+	 * Register the post type. Its addresses (and their rewrite rules) exist
+	 * only while a connection mirrors its pages, so a site that never uses
+	 * mirror mode keeps the prefix free.
 	 */
 	public static function register_type(): void {
+		$active = self::active();
+
 		register_post_type(
 			self::TYPE,
 			array(
@@ -94,10 +199,11 @@ final class Mirror {
 				'exclude_from_search' => false,
 				'has_archive'         => false,
 				'supports'            => array( 'title', 'excerpt', 'page-attributes' ),
-				'rewrite'             => array(
+				'rewrite'             => $active ? array(
 					'slug'       => self::base(),
 					'with_front' => false,
-				),
+				) : false,
+				'query_var'           => $active,
 				'capabilities'        => array( 'create_posts' => 'do_not_allow' ),
 				'map_meta_cap'        => true,
 			)
@@ -139,26 +245,114 @@ final class Mirror {
 	}
 
 	/**
-	 * Replace a mirrored post's content with its stored page, after every
-	 * other filter, so nothing (shortcodes, wpautop) runs over feed HTML.
+	 * Mark a mirrored post's own content: swap it for a placeholder before
+	 * any other filter runs, so nothing (shortcodes, wpautop) works on the
+	 * text copy. Other text filtered while a mirrored post is the global post
+	 * (a widget, another plugin's call) is left alone.
 	 *
-	 * @param string $content Content.
+	 * @param mixed $content Content.
+	 * @return mixed
 	 */
-	public static function content( $content ) {
+	public static function content_start( $content ) {
 		$post = get_post();
 
-		if ( ! $post instanceof WP_Post || self::TYPE !== $post->post_type ) {
+		if ( ! $post instanceof WP_Post || self::TYPE !== $post->post_type || ! is_string( $content ) || $content !== $post->post_content ) {
 			return $content;
 		}
 
-		[ $connection_id, $key ] = array_pad( explode( '|', (string) get_post_meta( $post->ID, self::META_NODE, true ), 2 ), 2, '' );
-		$page                    = (string) get_post_meta( $post->ID, '_bristlecone_zfolio_page', true );
+		static $nonce = '';
+
+		if ( '' === $nonce ) {
+			$nonce = bin2hex( random_bytes( 8 ) );
+		}
+
+		// Letters and digits only, which no content filter changes.
+		$token                = 'ZFOLIOMIRROR' . $post->ID . 'N' . $nonce;
+		self::$runs[ $token ] = $post->ID;
+
+		return $token;
+	}
+
+	/**
+	 * Put the stored page where content_start() left its placeholder, after
+	 * every other filter, so what other plugins add around it stays.
+	 *
+	 * @param mixed $content Content.
+	 * @return mixed
+	 */
+	public static function content( $content ) {
+		if ( ! is_string( $content ) ) {
+			return $content;
+		}
+
+		foreach ( self::$runs as $token => $post_id ) {
+			if ( ! str_contains( $content, $token ) ) {
+				continue;
+			}
+
+			unset( self::$runs[ $token ] );
+
+			$post = get_post( $post_id );
+			$html = $post instanceof WP_Post ? self::rendered( $post ) : '';
+
+			// wpautop wraps the placeholder in a paragraph of its own.
+			$content = (string) preg_replace_callback( '#<p>\s*' . $token . '\s*</p>\s*|' . $token . '#', static fn (): string => $html, $content, 1 );
+		}
+
+		return $content;
+	}
+
+	/**
+	 * A mirrored post's page, or a folder's list of pages.
+	 *
+	 * @param WP_Post $post Mirrored post.
+	 */
+	private static function rendered( WP_Post $post ): string {
+		[ $connection_id ] = explode( '|', (string) get_post_meta( $post->ID, self::META_NODE, true ), 2 );
+		$page              = (string) get_post_meta( $post->ID, '_bristlecone_zfolio_page', true );
 
 		if ( '' !== $page ) {
 			return self::without_title( Render::page( $connection_id, $page, 'zfolio-mirror' ), $post );
 		}
 
 		return self::children_list( $post );
+	}
+
+	/**
+	 * Ask search engines to leave out a mirrored page the feed marks noindex.
+	 *
+	 * @param array<string,mixed> $robots Robots directives.
+	 * @return array<string,mixed>
+	 */
+	public static function robots( array $robots ): array {
+		$post = get_queried_object();
+
+		if ( is_singular( self::TYPE ) && $post instanceof WP_Post && '1' === get_post_meta( $post->ID, self::META_NOINDEX, true ) ) {
+			return wp_robots_no_robots( $robots );
+		}
+
+		return $robots;
+	}
+
+	/**
+	 * Leave mirrored pages the feed marks noindex out of the site's sitemap.
+	 *
+	 * @param array<string,mixed> $args      WP_Query arguments.
+	 * @param string              $post_type Post type.
+	 * @return array<string,mixed>
+	 */
+	public static function sitemap_args( array $args, string $post_type ): array {
+		if ( self::TYPE !== $post_type ) {
+			return $args;
+		}
+
+		$args['meta_query']   = (array) ( $args['meta_query'] ?? array() ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+		$args['meta_query'][] = array(
+			'key'     => self::META_NOINDEX,
+			'compare' => 'NOT EXISTS',
+		);
+
+		return $args;
 	}
 
 	/**
@@ -278,10 +472,8 @@ final class Mirror {
 	 * @return array<string,int>
 	 */
 	private static function targets( string $connection_id ): array {
-		static $cache = array();
-
-		if ( isset( $cache[ $connection_id ] ) ) {
-			return $cache[ $connection_id ];
+		if ( isset( self::$targets[ $connection_id ] ) ) {
+			return self::$targets[ $connection_id ];
 		}
 
 		$out = array();
@@ -294,7 +486,7 @@ final class Mirror {
 			}
 		}
 
-		$cache[ $connection_id ] = $out;
+		self::$targets[ $connection_id ] = $out;
 
 		return $out;
 	}
@@ -329,7 +521,8 @@ final class Mirror {
 			return; // Wait for a complete first sync.
 		}
 
-		$rows = Store::index( $id );
+		// Only pages that were fetched; one never fetched has nothing to show.
+		$rows = array_values( array_filter( Store::index( $id ), static fn ( array $row ): bool => ! empty( $row['has_html'] ) ) );
 		$tree = Tree::build( (string) $state['kind'], (string) $connection['mirror_slug'], (string) $state['title'], (array) $state['folders'], $rows );
 		$hash = array();
 
@@ -341,25 +534,33 @@ final class Mirror {
 		$writes   = 0;
 		$changed  = array();
 		$ids      = array();
+		$skipped  = false;
 
 		foreach ( $tree as $key => $node ) {
 			$post      = $existing[ $key ] ?? null;
 			$parent_id = '' === $node['parent'] ? 0 : (int) ( $ids[ $node['parent'] ] ?? 0 );
 
 			if ( '' !== $node['parent'] && 0 === $parent_id ) {
-				continue; // Its parent wasn't written yet; next run.
+				$skipped = true;
+				continue; // Its parent couldn't be written; tried again below.
 			}
 
 			$page_hash = '' !== $node['page'] ? ( $hash[ $node['page'] ] ?? '' ) : '';
-			$same      = null !== $post
+
+			// The slug is compared with the one asked for, not the one WordPress
+			// gave the post (it renames a slug that collides or is reserved), so
+			// a renamed post isn't written again on every reconcile.
+			$same = null !== $post
 				&& $post->post_title === $node['title']
-				&& $post->post_name === $node['slug']
+				&& self::wanted_slug( $post ) === $node['slug']
 				&& (int) $post->post_parent === $parent_id
 				&& (int) $post->menu_order === $node['order']
 				&& $post->post_excerpt === $node['excerpt']
 				&& $post->post_status === $status
 				&& (string) get_post_meta( $post->ID, '_bristlecone_zfolio_page', true ) === $node['page']
-				&& (string) get_post_meta( $post->ID, self::META_HASH, true ) === $page_hash;
+				&& (string) get_post_meta( $post->ID, self::META_HASH, true ) === $page_hash
+				&& (string) get_post_meta( $post->ID, self::META_NOINDEX, true ) === ( $node['noindex'] ? '1' : '' )
+				&& (int) get_post_meta( $post->ID, self::META_GEN, true ) === self::GENERATION;
 
 			if ( $same ) {
 				$ids[ $key ] = $post->ID;
@@ -378,6 +579,8 @@ final class Mirror {
 			if ( $post_id > 0 ) {
 				$ids[ $key ] = $post_id;
 				$changed[]   = $post_id;
+			} else {
+				$skipped = true;
 			}
 		}
 
@@ -391,6 +594,45 @@ final class Mirror {
 		if ( $changed ) {
 			Cache::purge_posts( array_values( array_unique( $changed ) ) );
 		}
+
+		self::retry_later( $id, $skipped, (int) $state['mirror_retries'] );
+	}
+
+	/**
+	 * After a post couldn't be written (and its children were skipped), try
+	 * the reconcile again, waiting longer each time; after a clean pass,
+	 * reset the wait.
+	 *
+	 * @param string $id      Connection id.
+	 * @param bool   $skipped Whether anything was left unwritten.
+	 * @param int    $retries Retries so far.
+	 */
+	private static function retry_later( string $id, bool $skipped, int $retries ): void {
+		if ( ! $skipped ) {
+			if ( 0 !== $retries ) {
+				Connections::update_state( $id, array( 'mirror_retries' => 0 ) );
+			}
+			return;
+		}
+
+		Connections::update_state( $id, array( 'mirror_retries' => $retries + 1 ) );
+
+		if ( ! wp_next_scheduled( self::HOOK, array( $id ) ) ) {
+			$wait = (int) min( self::MAX_RETRY_WAIT, Sync::CONTINUE_AFTER * ( 2 ** min( 16, $retries ) ) );
+			wp_schedule_single_event( time() + $wait, self::HOOK, array( $id ) );
+		}
+	}
+
+	/**
+	 * The slug a post was written with: the one asked for, which WordPress
+	 * may have changed. Posts written before 1.1.1 only have their own.
+	 *
+	 * @param WP_Post $post Post.
+	 */
+	private static function wanted_slug( WP_Post $post ): string {
+		$wanted = (string) get_post_meta( $post->ID, self::META_SLUG, true );
+
+		return '' !== $wanted ? $wanted : $post->post_name;
 	}
 
 	/**
@@ -404,7 +646,7 @@ final class Mirror {
 	 * @param WP_Post|null        $post      Existing post.
 	 */
 	private static function write( string $id, array $node, int $parent_id, string $status, string $page_hash, ?WP_Post $post ): int {
-		if ( null !== $post && 'publish' === $post->post_status && ( $post->post_name !== $node['slug'] || (int) $post->post_parent !== $parent_id ) ) {
+		if ( null !== $post && 'publish' === $post->post_status && ( self::wanted_slug( $post ) !== $node['slug'] || (int) $post->post_parent !== $parent_id ) ) {
 			self::remember_move( $post );
 		}
 
@@ -424,7 +666,9 @@ final class Mirror {
 			'post_excerpt'   => (string) $node['excerpt'],
 			'post_status'    => $status,
 			// Plain text for search and feeds; display comes from the store.
-			'post_content'   => esc_html( $text ),
+			// Brackets are escaped so nothing that reads the text runs it as
+			// shortcodes.
+			'post_content'   => str_replace( array( '[', ']' ), array( '&#91;', '&#93;' ), esc_html( $text ) ),
 			'comment_status' => 'closed',
 			'ping_status'    => 'closed',
 			'meta_input'     => array(
@@ -432,6 +676,8 @@ final class Mirror {
 				self::META_CONN            => $id,
 				'_bristlecone_zfolio_page' => (string) $node['page'],
 				self::META_HASH            => $page_hash,
+				self::META_SLUG            => (string) $node['slug'],
+				self::META_GEN             => self::GENERATION,
 			),
 		);
 
@@ -441,7 +687,17 @@ final class Mirror {
 
 		$result = null !== $post ? wp_update_post( wp_slash( $data ), true ) : wp_insert_post( wp_slash( $data ), true );
 
-		return is_wp_error( $result ) ? 0 : (int) $result;
+		if ( is_wp_error( $result ) || 0 === (int) $result ) {
+			return 0;
+		}
+
+		if ( $node['noindex'] ) {
+			update_post_meta( (int) $result, self::META_NOINDEX, '1' );
+		} else {
+			delete_post_meta( (int) $result, self::META_NOINDEX );
+		}
+
+		return (int) $result;
 	}
 
 	/**

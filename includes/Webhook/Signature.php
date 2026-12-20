@@ -30,7 +30,7 @@ final class Signature {
 	/**
 	 * The shape of a webhook secret.
 	 */
-	public const SECRET = '/^zfwh_[A-Za-z0-9_-]{43}$/';
+	public const SECRET = '/^zfwh_[A-Za-z0-9_-]{43}$/D';
 
 	/**
 	 * Check a signature header against a body.
@@ -52,9 +52,9 @@ final class Signature {
 				continue;
 			}
 
-			if ( 't' === $pair[0] && 1 === preg_match( '/^[0-9]{1,12}$/', $pair[1] ) ) {
+			if ( 't' === $pair[0] && 1 === preg_match( '/^[0-9]{1,12}$/D', $pair[1] ) ) {
 				$t = (int) $pair[1];
-			} elseif ( 'v1' === $pair[0] && 1 === preg_match( '/^[0-9a-f]{64}$/', $pair[1] ) ) {
+			} elseif ( 'v1' === $pair[0] && 1 === preg_match( '/^[0-9a-f]{64}$/D', $pair[1] ) ) {
 				$signatures[] = $pair[1];
 			}
 		}

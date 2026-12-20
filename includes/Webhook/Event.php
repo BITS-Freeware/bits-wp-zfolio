@@ -18,7 +18,7 @@ use Bristlecone\Zfolio\Feed\Validator;
  */
 final class Event {
 
-	public const ID = '/^evt_[A-Za-z0-9_-]{22}$/';
+	public const ID = '/^evt_[A-Za-z0-9_-]{22}$/D';
 
 	/**
 	 * Most bytes a webhook body may have.
@@ -29,7 +29,7 @@ final class Event {
 	 * Parse a raw body.
 	 *
 	 * @param string $body Raw JSON.
-	 * @return array{id:string,type:string,created:int,feedId:string,revision:?int,pages:array<int,string>,truncated:bool,what:string,until:int}|null
+	 * @return array{id:string,type:string,feedId:string,revision:?int,pages:array<int,string>,what:string,until:int}|null
 	 */
 	public static function parse( string $body ): ?array {
 		if ( '' === $body || strlen( $body ) > self::MAX_BYTES ) {
@@ -48,7 +48,7 @@ final class Event {
 		$fields  = $data['data'] ?? null;
 
 		if ( ! is_string( $id ) || 1 !== preg_match( self::ID, $id )
-			|| ! is_string( $type ) || 1 !== preg_match( '/^[a-z]+(?:\.[a-z_]+)+$/', $type )
+			|| ! is_string( $type ) || 1 !== preg_match( '/^[a-z]+(?:\.[a-z_]+)+$/D', $type )
 			|| ! is_string( $feed_id ) || 1 !== preg_match( Validator::FEED_ID, $feed_id )
 			|| 1 !== ( $data['apiVersion'] ?? null )
 			|| ! is_array( $fields ) ) {
@@ -114,15 +114,13 @@ final class Event {
 		}
 
 		return array(
-			'id'        => $id,
-			'type'      => $type,
-			'created'   => (int) $created,
-			'feedId'    => $feed_id,
-			'revision'  => $revision,
-			'pages'     => $pages,
-			'truncated' => true === ( $fields['truncated'] ?? false ),
-			'what'      => $what,
-			'until'     => max( 0, $until ),
+			'id'       => $id,
+			'type'     => $type,
+			'feedId'   => $feed_id,
+			'revision' => $revision,
+			'pages'    => $pages,
+			'what'     => $what,
+			'until'    => max( 0, $until ),
 		);
 	}
 }

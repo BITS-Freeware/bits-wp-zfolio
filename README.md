@@ -1,18 +1,51 @@
 # zFolio Connector
 
-A WordPress plugin by [Bristlecone IT Services](https://bristleconeit.com) that brings zFolio to WordPress sites.
+A WordPress plugin by [Bristlecone IT Services](https://bristleconeit.com) that shows zFolio documents and folders on a WordPress site, styled by its theme. Content is stored in WordPress and refreshed when it changes in zFolio.
 
-The plugin is in early development. There is no release yet.
+- WordPress.org: [zFolio Connector](https://wordpress.org/plugins/bristlecone-zfolio/)
+- Plugin slug and text domain: `bristlecone-zfolio`
+- What it does, for site owners: [readme.txt](readme.txt)
+- The feed it reads: [docs/zfolio-feed/v1](docs/zfolio-feed/v1/README.md)
 
 ## Requirements
 
-To be set with the first release. The other Bristlecone plugins target WordPress 6.4+ and PHP 8.3+.
+- WordPress 6.4 or later
+- PHP 8.3 or later
 
 ## Development
 
-This directory is the plugin root. Changes land on `main` by pull request only, and every pull request is squash-merged. Dependabot keeps GitHub Actions (and, once code lands, Composer) dependencies current.
+This directory is the plugin root. Changes land on `main` by pull request only, and every pull request is squash-merged. Dependabot keeps GitHub Actions and Composer dependencies current.
 
-Files used only for development (`.github/`, tests, tooling) are kept out of the release zip by `.distignore` and `.gitattributes`.
+```sh
+composer install
+composer test        # unit tests, then integration tests
+composer lint        # WordPress coding standards
+```
+
+`composer test:unit` runs the tests that need no database. `composer test:integration` installs a fresh WordPress into a MySQL or MariaDB database and runs the plugin against it, so it needs a database it may empty. Point it at one with these environment variables:
+
+| Variable | Default |
+| --- | --- |
+| `WP_TESTS_DB_HOST` | `localhost` |
+| `WP_TESTS_DB_NAME` | `wordpress_test` |
+| `WP_TESTS_DB_USER` | `root` |
+| `WP_TESTS_DB_PASSWORD` | (empty) |
+
+The tests use tables prefixed `zftests_` and drop them before each run. CI runs both suites on PHP 8.3, 8.4, and 8.5, against WordPress 6.4 (the oldest supported release) and the latest release.
+
+Files used only for development (`.github/`, tests, tooling) are kept out of the release zip by `.distignore` and `.gitattributes`. `bin/build-zip.sh` builds the zip and checks that the plugin header, `BRISTLECONE_ZFOLIO_VERSION`, the readme's `Stable tag`, its changelog, and its upgrade notice agree.
+
+## Shared Bristlecone Menu
+
+The Bristlecone plugins share one top-level admin menu, **Bristlecone** (slug `bristlecone`, capability `manage_options`, the bold B icon). Whichever plugin loads first creates it, the others add their own pages under it, and the plugin that created it removes the duplicate first submenu item. The guard is the same in every plugin, and `tests/Integration/MenuRegistrationTest.php` checks it. Each plugin hooks `admin_menu` at its own priority:
+
+| Plugin | `admin_menu` priority |
+| --- | --- |
+| Bristlecone Admin Styles | 9 |
+| Bristlecone Markdown | 10 |
+| zFolio Connector | 11 |
+
+A new Bristlecone plugin takes the next free priority and adds itself to this table in every plugin.
 
 ## Security
 

@@ -15,17 +15,33 @@ namespace Bristlecone\Zfolio\Feed;
  */
 final class Validator {
 
-	public const PAGE_ID   = '/^pg_[a-z2-7]{26}$/';
-	public const FOLDER_ID = '/^fl_[a-z2-7]{26}$/';
-	public const FEED_ID   = '/^zfd_[A-Za-z0-9_-]{22}$/';
-	public const SLUG      = '/^[a-z0-9]+(?:-[a-z0-9]+)*$/';
-	public const HASH      = '/^[0-9a-f]{64}$/';
+	public const PAGE_ID   = '/^pg_[a-z2-7]{26}$/D';
+	public const FOLDER_ID = '/^fl_[a-z2-7]{26}$/D';
+	public const FEED_ID   = '/^zfd_[A-Za-z0-9_-]{22}$/D';
+	public const SLUG      = '/^[a-z0-9]+(?:-[a-z0-9]+)*$/D';
+	public const HASH      = '/^[0-9a-f]{64}$/D';
 
 	/**
 	 * Contract caps.
 	 */
 	public const MAX_PAGES = 2000;
 	public const MAX_TITLE = 1000;
+
+	/**
+	 * Longest description kept, in characters. The contract cuts descriptions
+	 * near 200 characters; a longer one is shortened, not refused.
+	 */
+	public const MAX_DESCRIPTION = 1000;
+
+	/**
+	 * Longest time stamp kept, in bytes (the column holds 32).
+	 */
+	public const MAX_TIME = 32;
+
+	/**
+	 * Longest language tag kept, in bytes (the column holds 35).
+	 */
+	public const MAX_LANG = 35;
 
 	/**
 	 * Validate a manifest.
@@ -84,11 +100,12 @@ final class Validator {
 				'id'          => $id,
 				'slug'        => $slug,
 				'title'       => self::str( $page['title'] ?? null ),
-				'description' => self::str( $page['description'] ?? null ),
+				'description' => mb_substr( self::str( $page['description'] ?? null ), 0, self::MAX_DESCRIPTION ),
 				'parents'     => self::ids( $page['parents'] ?? array(), self::FOLDER_ID ),
 				'order'       => is_int( $page['order'] ?? null ) ? $page['order'] : (int) $index,
-				'updatedAt'   => self::str( $page['updatedAt'] ?? null ),
+				'updatedAt'   => self::time( $page['updatedAt'] ?? null ),
 				'hash'        => $hash,
+				'noindex'     => true === ( $page['noindex'] ?? false ),
 			);
 		}
 
@@ -140,7 +157,7 @@ final class Validator {
 		$headings = array();
 
 		foreach ( is_array( $data['headings'] ?? null ) ? array_slice( $data['headings'], 0, 1000 ) : array() as $heading ) {
-			if ( is_array( $heading ) && is_int( $heading['level'] ?? null ) && is_string( $heading['id'] ?? null ) && 1 === preg_match( '/^user-content-[A-Za-z0-9_-]{1,200}$/', $heading['id'] ) ) {
+			if ( is_array( $heading ) && is_int( $heading['level'] ?? null ) && is_string( $heading['id'] ?? null ) && 1 === preg_match( '/^user-content-[A-Za-z0-9_-]{1,200}$/D', $heading['id'] ) ) {
 				$headings[] = array(
 					'level' => max( 1, min( 6, $heading['level'] ) ),
 					'text'  => mb_substr( self::str( $heading['text'] ?? null ), 0, 300 ),
@@ -156,9 +173,9 @@ final class Validator {
 			'html'        => $data['html'],
 			'headings'    => $headings,
 			'hash'        => $hash,
-			'lang'        => preg_match( '/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/', $lang ) ? $lang : '',
-			'publishedAt' => self::str( $data['publishedAt'] ?? null ),
-			'updatedAt'   => self::str( $data['updatedAt'] ?? null ),
+			'lang'        => strlen( $lang ) <= self::MAX_LANG && preg_match( '/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/D', $lang ) ? $lang : '',
+			'publishedAt' => self::time( $data['publishedAt'] ?? null ),
+			'updatedAt'   => self::time( $data['updatedAt'] ?? null ),
 		);
 	}
 
@@ -178,6 +195,18 @@ final class Validator {
 	 */
 	private static function str( mixed $value ): string {
 		return is_string( $value ) ? $value : '';
+	}
+
+	/**
+	 * A time stamp that fits its column, or ''. Times are informational, so
+	 * one that doesn't fit is dropped rather than failing the page.
+	 *
+	 * @param mixed $value Value.
+	 */
+	private static function time( mixed $value ): string {
+		$value = self::str( $value );
+
+		return strlen( $value ) <= self::MAX_TIME ? $value : '';
 	}
 
 	/**

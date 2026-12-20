@@ -9,6 +9,7 @@
 	<testsuites>
 		<testsuite name="unit">
 			<directory suffix="Test.php">tests</directory>
+			<exclude>tests/Integration</exclude>
 		</testsuite>
 	</testsuites>
 </phpunit>

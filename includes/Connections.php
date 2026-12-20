@@ -128,7 +128,7 @@ final class Connections {
 	 * @param string $id Candidate.
 	 */
 	public static function valid_id( string $id ): bool {
-		return 1 === preg_match( '/^c[a-z0-9]{9}$/', $id );
+		return 1 === preg_match( '/^c[a-z0-9]{9}$/D', $id );
 	}
 
 	/**
@@ -167,21 +167,41 @@ final class Connections {
 			'secret_rotated'    => 0,
 			'failures'          => array(),
 			'retries'           => 0,
+			'continue_at'       => 0,
+			'wanted_revision'   => 0,
+			'mirror_retries'    => 0,
 		);
 	}
 
 	/**
 	 * Merge values into one connection's state.
 	 *
-	 * @param string              $id     Connection id.
-	 * @param array<string,mixed> $values Values.
+	 * @param string                       $id     Connection id.
+	 * @param array<string,mixed>|callable $values Values, or a function that
+	 *                                             gets the stored state and
+	 *                                             returns them, for a change
+	 *                                             that depends on what is
+	 *                                             stored now.
 	 */
-	public static function update_state( string $id, array $values ): void {
-		$before = self::state( $id );
+	public static function update_state( string $id, array|callable $values ): void {
+		$name   = self::state_option( $id );
+		$locked = self::lock_state( $id );
 
-		// One option per connection, so a write never replaces another
-		// connection's state.
-		update_option( self::state_option( $id ), array_merge( $before, $values ), false );
+		try {
+			// Read what is stored now, not what this request cached earlier,
+			// so a webhook and a sync running at once never undo each other.
+			self::forget( $name );
+			$before = self::state( $id );
+			$values = is_callable( $values ) ? (array) $values( $before ) : $values;
+
+			// One option per connection, so a write never replaces another
+			// connection's state.
+			update_option( $name, array_merge( $before, $values ), false );
+		} finally {
+			if ( $locked ) {
+				self::unlock_state( $id );
+			}
+		}
 
 		if ( isset( $values['status'] ) && $values['status'] !== $before['status'] ) {
 			/**
@@ -191,6 +211,60 @@ final class Connections {
 			 * @param string $status New status.
 			 */
 			do_action( 'bristlecone_zfolio_status_changed', $id, (string) $values['status'] );
+		}
+	}
+
+	/**
+	 * Take a short lock around a state write. Named locks are atomic and
+	 * free themselves if the process dies. A database without them (or a
+	 * lock held past ten seconds) leaves the write unlocked, as before.
+	 *
+	 * @param string $id Connection id.
+	 */
+	private static function lock_state( string $id ): bool {
+		global $wpdb;
+
+		return '1' === (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 10)', self::lock_name( $id ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+	}
+
+	/**
+	 * Release the state lock.
+	 *
+	 * @param string $id Connection id.
+	 */
+	private static function unlock_state( string $id ): void {
+		global $wpdb;
+
+		$wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', self::lock_name( $id ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+	}
+
+	/**
+	 * The state lock's name: unique to this site's options table, since
+	 * named locks are shared by the whole database server, and under the
+	 * 64-character limit.
+	 *
+	 * @param string $id Connection id.
+	 */
+	private static function lock_name( string $id ): string {
+		global $wpdb;
+
+		return 'bristlecone_zfolio_' . md5( DB_NAME . '|' . $wpdb->options . '|' . $id );
+	}
+
+	/**
+	 * Drop an option from this request's cache, so the next read gets the
+	 * stored value.
+	 *
+	 * @param string $name Option name.
+	 */
+	private static function forget( string $name ): void {
+		wp_cache_delete( $name, 'options' );
+
+		$missing = wp_cache_get( 'notoptions', 'options' );
+
+		if ( is_array( $missing ) && isset( $missing[ $name ] ) ) {
+			unset( $missing[ $name ] );
+			wp_cache_set( 'notoptions', $missing, 'options' );
 		}
 	}
 

@@ -15,7 +15,7 @@ namespace Bristlecone\Zfolio;
  */
 final class Store {
 
-	public const DB_VERSION         = '2';
+	public const DB_VERSION         = '3';
 	private const DB_VERSION_OPTION = 'bristlecone_zfolio_db_version';
 
 	/**
@@ -56,6 +56,7 @@ final class Store {
 			html longtext NOT NULL,
 			headings longtext NOT NULL,
 			lang varchar(35) NOT NULL DEFAULT '',
+			noindex tinyint(1) unsigned NOT NULL DEFAULT 0,
 			published_at varchar(32) NOT NULL DEFAULT '',
 			updated_at varchar(32) NOT NULL DEFAULT '',
 			fetched_at datetime NOT NULL DEFAULT '0000-00-00 00:00:00',
@@ -69,20 +70,52 @@ final class Store {
 
 		// Record the version only once the table is really there, so a failed
 		// create is tried again on the next request.
-		if ( $table === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-			update_option( self::DB_VERSION_OPTION, self::DB_VERSION, true );
+		if ( $table !== $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			return;
 		}
+
+		self::ensure_utf8mb4( $table );
+
+		update_option( self::DB_VERSION_OPTION, self::DB_VERSION, true );
 	}
 
 	/**
-	 * Drop the table and its version (uninstall).
+	 * A table created while the site's database used utf8 (three bytes a
+	 * character, reported as utf8mb3 by newer servers) can't store emoji, and
+	 * a page with one would never save. Convert it when the site uses utf8mb4.
+	 * Core's maybe_convert_table_to_utf8mb4() in WordPress 6.4 skips a table
+	 * whose columns the server reports as utf8mb3 (MariaDB 10.6 and later
+	 * do), so the check is done here.
+	 *
+	 * @param string $table Table name.
 	 */
-	public static function drop(): void {
+	private static function ensure_utf8mb4( string $table ): void {
 		global $wpdb;
 
-		$table = self::table();
-		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $table ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the plugin's own table.
-		delete_option( self::DB_VERSION_OPTION );
+		if ( 'utf8mb4' !== $wpdb->charset ) {
+			return;
+		}
+
+		$columns = (array) $wpdb->get_results( $wpdb->prepare( 'SHOW FULL COLUMNS FROM %i', $table ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$narrow  = false;
+
+		foreach ( $columns as $column ) {
+			$collation = (string) ( $column->Collation ?? '' ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- MySQL's column name.
+			$charset   = strtolower( (string) strstr( $collation . '_', '_', true ) );
+
+			if ( in_array( $charset, array( 'utf8', 'utf8mb3' ), true ) ) {
+				$narrow = true;
+				break;
+			}
+		}
+
+		if ( ! $narrow ) {
+			return;
+		}
+
+		$collate = '' !== (string) $wpdb->collate ? (string) $wpdb->collate : 'utf8mb4_unicode_ci';
+
+		$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i CONVERT TO CHARACTER SET utf8mb4 COLLATE %i', $table, $collate ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.DirectDatabaseQuery.SchemaChange -- the plugin's own table.
 	}
 
 	/**
@@ -100,13 +133,13 @@ final class Store {
 	 * its hash ('' when never fetched) and its manifest fields.
 	 *
 	 * @param string $connection_id Connection id.
-	 * @return array<string,array{hash:string,slug:string,title:string,description:string,parents:string,order:int}>
+	 * @return array<string,array{hash:string,slug:string,title:string,description:string,parents:string,order:int,noindex:bool}>
 	 */
 	public static function manifest_rows( string $connection_id ): array {
 		global $wpdb;
 
 		$table = self::table();
-		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT page_id, CASE WHEN html = '' THEN '' ELSE hash END AS hash, slug, title, description, parents, sort_order FROM %i WHERE connection_id = %s", $table, $connection_id ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT page_id, CASE WHEN html = '' THEN '' ELSE hash END AS hash, slug, title, description, parents, sort_order, noindex FROM %i WHERE connection_id = %s", $table, $connection_id ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 
 		$out = array();
 
@@ -118,6 +151,7 @@ final class Store {
 				'description' => (string) $row['description'],
 				'parents'     => (string) $row['parents'],
 				'order'       => (int) $row['sort_order'],
+				'noindex'     => (bool) (int) $row['noindex'],
 			);
 		}
 
@@ -136,7 +170,8 @@ final class Store {
 			|| $stored['title'] !== $meta['title']
 			|| $stored['description'] !== $meta['description']
 			|| (string) wp_json_encode( $meta['parents'] ) !== $stored['parents']
-			|| $stored['order'] !== (int) $meta['order'];
+			|| $stored['order'] !== (int) $meta['order']
+			|| ! empty( $meta['noindex'] ) !== $stored['noindex'];
 	}
 
 	/**
@@ -151,7 +186,7 @@ final class Store {
 		$table = self::table();
 		$wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			$wpdb->prepare(
-				"INSERT INTO %i (connection_id, page_id, slug, title, description, parents, sort_order, hash, html, headings) VALUES (%s, %s, %s, %s, %s, %s, %d, '', '', '[]') ON DUPLICATE KEY UPDATE slug = VALUES(slug), title = VALUES(title), description = VALUES(description), parents = VALUES(parents), sort_order = VALUES(sort_order)",
+				"INSERT INTO %i (connection_id, page_id, slug, title, description, parents, sort_order, noindex, hash, html, headings) VALUES (%s, %s, %s, %s, %s, %s, %d, %d, '', '', '[]') ON DUPLICATE KEY UPDATE slug = VALUES(slug), title = VALUES(title), description = VALUES(description), parents = VALUES(parents), sort_order = VALUES(sort_order), noindex = VALUES(noindex)",
 				$table,
 				$connection_id,
 				$meta['id'],
@@ -159,7 +194,8 @@ final class Store {
 				$meta['title'],
 				$meta['description'],
 				(string) wp_json_encode( $meta['parents'] ),
-				$meta['order']
+				$meta['order'],
+				empty( $meta['noindex'] ) ? 0 : 1
 			)
 		);
 	}
@@ -316,7 +352,7 @@ final class Store {
 		global $wpdb;
 
 		$table = self::table();
-		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT page_id, slug, title, description, parents, sort_order, hash, fetched_at, (html <> '') AS has_html FROM %i WHERE connection_id = %s ORDER BY sort_order, id", $table, $connection_id ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT page_id, slug, title, description, parents, sort_order, noindex, hash, fetched_at, (html <> '') AS has_html FROM %i WHERE connection_id = %s ORDER BY sort_order, id", $table, $connection_id ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 
 		return array_map( array( self::class, 'decode' ), (array) $rows );
 	}

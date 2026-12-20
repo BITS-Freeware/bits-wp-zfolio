@@ -33,7 +33,12 @@
     }
   },
   "scripts": {
-    "test": "phpunit",
+    "test": [
+      "@test:unit",
+      "@test:integration"
+    ],
+    "test:unit": "phpunit",
+    "test:integration": "phpunit -c phpunit-integration.xml.dist",
     "lint": "phpcs",
     "lint:fix": "phpcbf"
   }

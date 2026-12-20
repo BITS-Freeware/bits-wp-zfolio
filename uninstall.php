@@ -21,12 +21,13 @@ function bristlecone_zfolio_uninstall_site(): void {
 	$table = $wpdb->prefix . 'bristlecone_zfolio_pages';
 	$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $table ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.DirectDatabaseQuery.SchemaChange -- our own table.
 
-	delete_option( 'bristlecone_zfolio_connections' );
-	delete_option( 'bristlecone_zfolio_state' );
-	delete_option( 'bristlecone_zfolio_db_version' );
+	foreach ( array( 'bristlecone_zfolio_connections', 'bristlecone_zfolio_state', 'bristlecone_zfolio_db_version', 'bristlecone_zfolio_version', 'bristlecone_zfolio_widget_refs' ) as $bristlecone_zfolio_option ) {
+		delete_option( $bristlecone_zfolio_option );
+	}
 
 	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( 'bristlecone_zfolio_lock_' ) . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-	foreach ( array( 'bristlecone_zfolio_state_', '_transient_bristlecone_zfolio_evt_', '_transient_timeout_bristlecone_zfolio_evt_' ) as $bristlecone_zfolio_prefix ) {
+	// State per connection, remembered webhook events, and admin notices.
+	foreach ( array( 'bristlecone_zfolio_state_', '_transient_bristlecone_zfolio_evt_', '_transient_timeout_bristlecone_zfolio_evt_', '_transient_bristlecone_zfolio_notice_', '_transient_timeout_bristlecone_zfolio_notice_' ) as $bristlecone_zfolio_prefix ) {
 		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( $bristlecone_zfolio_prefix ) . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 	}
 

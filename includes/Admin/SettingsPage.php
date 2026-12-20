@@ -19,6 +19,7 @@ use Bristlecone\Zfolio\Feed\Validator;
 use Bristlecone\Zfolio\Store;
 use Bristlecone\Zfolio\Sync;
 use Bristlecone\Zfolio\Mirror\Mirror;
+use Bristlecone\Zfolio\Mirror\Tree;
 use Bristlecone\Zfolio\Webhook\Receiver;
 use Bristlecone\Zfolio\Webhook\Signature;
 
@@ -56,9 +57,11 @@ final class SettingsPage {
 		$created_parent = false;
 
 		if ( empty( $GLOBALS['admin_page_hooks'][ $parent_slug ] ) ) {
+			// The brand name isn't translated, so the screen ids WordPress
+			// derives from it (bristlecone_page_…) are the same in every locale.
 			add_menu_page(
-				__( 'Bristlecone', 'bristlecone-zfolio' ),
-				__( 'Bristlecone', 'bristlecone-zfolio' ),
+				'Bristlecone',
+				'Bristlecone',
 				'manage_options',
 				$parent_slug,
 				array( self::class, 'render_page' ),
@@ -459,47 +462,37 @@ final class SettingsPage {
 				break;
 
 			case 'clear':
-				Store::clear( $id );
-				Connections::update_state(
-					$id,
-					array(
-						'etag'     => '',
-						'revision' => -1,
-						'feed_id'  => '',
-						'pending'  => true,
-					)
-				);
-				Cache::purge_connection( $id );
-				Cron::schedule( $id, 5 );
+				self::clear( $id );
 				self::redirect( __( 'Content cleared. It will be fetched again in a moment.', 'bristlecone-zfolio' ), true );
 				break;
 
 			case 'clear_all':
 				foreach ( array_keys( Connections::all() ) as $each ) {
-					Store::clear( $each );
-					Connections::update_state(
-						$each,
-						array(
-							'etag'     => '',
-							'revision' => -1,
-							'feed_id'  => '',
-							'pending'  => true,
-						)
-					);
-					Cache::purge_connection( $each );
-					Cron::schedule( $each, 5 );
+					self::clear( $each );
 				}
 				self::redirect( __( 'All content cleared. It will be fetched again in a moment.', 'bristlecone-zfolio' ), true );
 				break;
 
 			case 'mirror_base':
-				$base = isset( $_POST['mirror_base'] ) ? sanitize_title( wp_unslash( $_POST['mirror_base'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- checked above.
-				update_option( Mirror::BASE_OPTION, '' !== $base ? $base : 'docs', true );
+				$base     = isset( $_POST['mirror_base'] ) ? sanitize_title( wp_unslash( $_POST['mirror_base'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- checked above.
+				$base     = '' !== $base ? $base : 'docs';
+				$conflict = Mirror::base() !== $base ? Mirror::conflict( $base ) : '';
+
+				if ( '' !== $conflict ) {
+					/* translators: 1: address, such as /docs/, 2: what uses it, such as the page “Docs”. */
+					self::redirect( sprintf( __( 'The mirror address wasn’t changed: %1$s is already used by %2$s. Choose another address.', 'bristlecone-zfolio' ), '/' . $base . '/', $conflict ), false );
+				}
+
+				update_option( Mirror::BASE_OPTION, $base, true );
 				Mirror::request_flush();
 				self::redirect( __( 'Mirror address saved.', 'bristlecone-zfolio' ), true );
 				break;
 
 			case 'delete':
+				if ( ! empty( Connections::get( $id )['mirror'] ) ) {
+					// The last mirrored connection takes the mirror's addresses with it.
+					Mirror::request_flush();
+				}
 				Cache::purge_connection( $id );
 				Mirror::remove( $id );
 				Store::clear( $id );
@@ -617,6 +610,14 @@ final class SettingsPage {
 			}
 		}
 
+		if ( $mirror && ( empty( $existing['mirror'] ) || (string) $existing['mirror_slug'] !== $mirror_slug ) ) {
+			$problem = self::mirror_problem( $id, $mirror_slug, (string) ( $state['title'] ?? '' ), empty( $existing['mirror'] ) );
+
+			if ( '' !== $problem ) {
+				self::redirect( $problem, false, array( 'edit' => '' !== $id ? $id : 'new' ) );
+			}
+		}
+
 		$id = $new ? Connections::new_id() : $id;
 
 		Connections::save(
@@ -669,6 +670,67 @@ final class SettingsPage {
 		Cron::schedule( $id, $new || $changed ? 5 : null );
 
 		self::redirect( ( $new ? __( 'Connection added. Its pages will be fetched in a moment.', 'bristlecone-zfolio' ) : __( 'Connection saved.', 'bristlecone-zfolio' ) ) . $interval_note, true );
+	}
+
+	/**
+	 * Why mirror mode can't be turned on or use its address, or ''.
+	 *
+	 * @param string $id          Connection id, '' for new.
+	 * @param string $mirror_slug Address set on the form, or ''.
+	 * @param string $title       Feed title, when known.
+	 * @param bool   $turning_on  Whether mirror mode is being turned on.
+	 */
+	private static function mirror_problem( string $id, string $mirror_slug, string $title, bool $turning_on ): string {
+		$base = Mirror::base();
+
+		if ( $turning_on && ! Mirror::active() ) {
+			$conflict = Mirror::conflict( $base );
+
+			if ( '' !== $conflict ) {
+				/* translators: 1: address, such as /docs/, 2: what uses it, such as the page “Docs”. */
+				return sprintf( __( 'Mirror mode wasn’t turned on: %1$s is already used by %2$s. Change the Mirror Address on the connections list first.', 'bristlecone-zfolio' ), '/' . $base . '/', $conflict );
+			}
+		}
+
+		$slug = Tree::root_slug( $mirror_slug, $title );
+
+		foreach ( Connections::all() as $other_id => $other ) {
+			if ( $other_id === $id || empty( $other['mirror'] ) ) {
+				continue;
+			}
+
+			if ( Tree::root_slug( (string) $other['mirror_slug'], (string) Connections::state( $other_id )['title'] ) === $slug ) {
+				/* translators: %s: address, such as /docs/handbook/. */
+				return sprintf( __( 'Another mirrored connection already uses %s. Choose a different Address for this one.', 'bristlecone-zfolio' ), '/' . $base . '/' . $slug . '/' );
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * Delete a connection's stored pages and fetch them all again, failed
+	 * pages included.
+	 *
+	 * @param string $id Connection id.
+	 */
+	private static function clear( string $id ): void {
+		Store::clear( $id );
+		Connections::update_state(
+			$id,
+			array(
+				'etag'            => '',
+				'revision'        => -1,
+				'feed_id'         => '',
+				'pending'         => true,
+				'continue_at'     => 0,
+				'failures'        => array(),
+				'wanted_revision' => 0,
+				'last_error'      => '',
+			)
+		);
+		Cache::purge_connection( $id );
+		Cron::schedule( $id, 5 );
 	}
 
 	/**

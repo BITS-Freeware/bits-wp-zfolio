@@ -16,6 +16,7 @@ SECURITY.md
 tests
 phpunit.xml
 phpunit.xml.dist
+phpunit-integration.xml.dist
 phpcs.xml
 phpcs.xml.dist
 .phpunit.cache
