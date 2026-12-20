@@ -25,21 +25,20 @@ final class Tree {
 	 * Build the nodes.
 	 *
 	 * @param string                            $kind      'folder' or 'document'.
-	 * @param string                            $root_slug Slug of the root page.
+	 * @param string                            $root_slug Slug of the root page; '' for one from the feed title.
 	 * @param string                            $title     Feed title.
 	 * @param array<string,array<string,mixed>> $folders   Folders by id: title, parents, order.
-	 * @param array<int,array<string,mixed>>    $pages     Pages: page_id, slug, title, description, parents, sort_order.
-	 * @return array<string,array{key:string,parent:string,slug:string,title:string,order:int,page:string,excerpt:string}>
+	 * @param array<int,array<string,mixed>>    $pages     Pages: page_id, slug, title, description, parents, sort_order, noindex.
+	 * @return array<string,array{key:string,parent:string,slug:string,title:string,order:int,page:string,excerpt:string,noindex:bool}>
 	 */
 	public static function build( string $kind, string $root_slug, string $title, array $folders, array $pages ): array {
-		$root_slug = sanitize_title( $root_slug );
-		$root_slug = '' !== $root_slug ? $root_slug : 'zfolio';
+		$root_slug = self::root_slug( $root_slug, $title );
 
 		if ( 'document' === $kind && 1 === count( $pages ) ) {
 			$page = reset( $pages );
 
 			return array(
-				self::ROOT => self::node( self::ROOT, '', $root_slug, (string) $page['title'], 0, (string) $page['page_id'], (string) $page['description'] ),
+				self::ROOT => self::node( self::ROOT, '', $root_slug, (string) $page['title'], 0, (string) $page['page_id'], (string) $page['description'], ! empty( $page['noindex'] ) ),
 			);
 		}
 
@@ -76,10 +75,29 @@ final class Tree {
 			}
 
 			$id           = (string) $page['page_id'];
-			$nodes[ $id ] = self::node( $id, $parent, self::unique( $taken, $parent, (string) $page['slug'], 'page' ), (string) $page['title'], (int) $page['sort_order'], $id, (string) $page['description'] );
+			$nodes[ $id ] = self::node( $id, $parent, self::unique( $taken, $parent, (string) $page['slug'], 'page' ), (string) $page['title'], (int) $page['sort_order'], $id, (string) $page['description'], ! empty( $page['noindex'] ) );
 		}
 
 		return $nodes;
+	}
+
+	/**
+	 * The root page's slug: the one set on the connection, or else one made
+	 * from the feed title, or else "zfolio".
+	 *
+	 * @param string $root_slug Slug set on the connection, or ''.
+	 * @param string $title     Feed title.
+	 */
+	public static function root_slug( string $root_slug, string $title ): string {
+		foreach ( array( $root_slug, $title ) as $candidate ) {
+			$slug = sanitize_title( $candidate );
+
+			if ( '' !== $slug ) {
+				return $slug;
+			}
+		}
+
+		return 'zfolio';
 	}
 
 	/**
@@ -113,9 +131,10 @@ final class Tree {
 	 * @param int    $order   Sort order.
 	 * @param string $page    Page id shown, or ''.
 	 * @param string $excerpt Excerpt.
-	 * @return array{key:string,parent:string,slug:string,title:string,order:int,page:string,excerpt:string}
+	 * @param bool   $noindex Whether search engines should leave it out.
+	 * @return array{key:string,parent:string,slug:string,title:string,order:int,page:string,excerpt:string,noindex:bool}
 	 */
-	private static function node( string $key, string $parent, string $slug, string $title, int $order, string $page, string $excerpt ): array {
+	private static function node( string $key, string $parent, string $slug, string $title, int $order, string $page, string $excerpt, bool $noindex = false ): array {
 		return array(
 			'key'     => $key,
 			'parent'  => $parent,
@@ -124,6 +143,7 @@ final class Tree {
 			'order'   => $order,
 			'page'    => $page,
 			'excerpt' => $excerpt,
+			'noindex' => $noindex,
 		);
 	}
 }

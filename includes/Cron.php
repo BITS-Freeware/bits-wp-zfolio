@@ -17,7 +17,8 @@ namespace Bristlecone\Zfolio;
  * A webhook-only connection (interval 0) has no regular event. One-off syncs
  * still go through the same hook: a webhook's sync, Refresh Now, the check
  * after a pause, continuing a large feed, waiting out a 429 or 503, and a
- * short series of retries after zFolio couldn't be reached.
+ * short series of retries after zFolio couldn't be reached or hadn't caught
+ * up with a webhook yet.
  */
 final class Cron {
 
@@ -29,8 +30,9 @@ final class Cron {
 	public const BUSY_RETRY = 60;
 
 	/**
-	 * Retries after a failed sync on a webhook-only connection. They back off
-	 * from Sync::CONTINUE_AFTER: 5, 10, 20, 40, then 80 minutes.
+	 * Retries after a failed sync. They back off from Sync::CONTINUE_AFTER:
+	 * 5, 10, 20, 40, then 80 minutes, and a polling connection uses only
+	 * those that come before its next regular check.
 	 */
 	public const MAX_RETRIES = 5;
 
@@ -82,10 +84,11 @@ final class Cron {
 	/**
 	 * Schedule a connection's next poll, replacing any pending one.
 	 *
-	 * With no delay this is the regular poll: the interval plus jitter. A
-	 * webhook-only connection has none, so it keeps only the one-off event
-	 * that unfinished work needs (more pages to fetch, or a wait zFolio asked
-	 * for) and otherwise clears its event.
+	 * With no delay this is the regular poll: the interval plus jitter, or
+	 * sooner when unfinished work (more pages to fetch) continues first. A
+	 * webhook-only connection has no regular poll, so it keeps only the
+	 * one-off event that unfinished work needs (more pages to fetch, or a
+	 * wait zFolio asked for) and otherwise clears its event.
 	 *
 	 * @param string   $id    Connection id.
 	 * @param int|null $delay Seconds from now; null for the regular poll.
@@ -100,7 +103,7 @@ final class Cron {
 		$state = Connections::state( $id );
 
 		if ( null === $delay ) {
-			$delay = self::regular_delay( (int) $connection['interval'], ! empty( $state['pending'] ), (int) $state['retry_until'], time() );
+			$delay = self::regular_delay( (int) $connection['interval'], ! empty( $state['pending'] ), (int) $state['retry_until'], time(), (int) $state['continue_at'] );
 
 			if ( null === $delay ) {
 				wp_clear_scheduled_hook( self::HOOK, array( $id ) );
@@ -120,28 +123,41 @@ final class Cron {
 	}
 
 	/**
-	 * Seconds until the regular poll, or null for none.
+	 * Seconds until the next poll, or null for none.
+	 *
+	 * Unfinished work continues when the sync asked (continue_at), or after
+	 * Sync::CONTINUE_AFTER when it didn't say, whatever the interval: a
+	 * weekly connection never waits a week to finish a large feed. A
+	 * polling connection still checks at its interval if that comes first.
 	 *
 	 * @param int  $interval    Minutes; 0 for webhook-only.
 	 * @param bool $pending     Whether pages are still to be fetched.
 	 * @param int  $retry_until Unix time zFolio asked the site to wait until.
 	 * @param int  $now         Unix time.
+	 * @param int  $continue_at Unix time unfinished work continues, or 0.
 	 */
-	public static function regular_delay( int $interval, bool $pending, int $retry_until, int $now ): ?int {
+	public static function regular_delay( int $interval, bool $pending, int $retry_until, int $now, int $continue_at = 0 ): ?int {
+		$wait  = max( 0, $retry_until - $now );
+		$delay = null;
+
+		if ( $pending ) {
+			$delay = $continue_at > 0 ? max( 0, $continue_at - $now ) : Sync::CONTINUE_AFTER;
+		}
+
 		if ( Connections::WEBHOOK_ONLY !== $interval ) {
-			return $interval * MINUTE_IN_SECONDS + random_int( 0, 90 );
+			$regular = $interval * MINUTE_IN_SECONDS + random_int( 0, 90 );
+			$delay   = null === $delay ? $regular : min( $regular, $delay );
+		} elseif ( null === $delay && $wait > 0 ) {
+			$delay = $wait;
 		}
 
-		if ( $retry_until > $now ) {
-			return $retry_until - $now;
-		}
-
-		return $pending ? Sync::CONTINUE_AFTER : null;
+		// Never before zFolio said the site may ask again.
+		return null === $delay ? null : max( $delay, $wait );
 	}
 
 	/**
-	 * Seconds before retry number $attempt (from 1) on a webhook-only
-	 * connection, or null once the retries are used up.
+	 * Seconds before retry number $attempt (from 1), or null once the
+	 * retries are used up.
 	 *
 	 * @param int $attempt Retry number.
 	 */
@@ -269,20 +285,21 @@ final class Cron {
 			return;
 		}
 
-		if ( Connections::WEBHOOK_ONLY === (int) $connection['interval'] ) {
-			$retries = (int) Connections::state( $id )['retries'];
+		$retries  = (int) Connections::state( $id )['retries'];
+		$interval = (int) $connection['interval'];
 
-			if ( ! empty( $result['retry'] ) ) {
-				$delay = self::retry_delay( $retries + 1 );
-				Connections::update_state( $id, array( 'retries' => $retries + 1 ) );
+		if ( ! empty( $result['retry'] ) ) {
+			$delay = self::retry_delay( $retries + 1 );
+			Connections::update_state( $id, array( 'retries' => $retries + 1 ) );
 
-				if ( null !== $delay ) {
-					self::schedule( $id, $delay );
-					return;
-				}
-			} elseif ( 0 !== $retries ) {
-				Connections::update_state( $id, array( 'retries' => 0 ) );
+			// A polling connection retries only when that comes before its
+			// next regular check.
+			if ( null !== $delay && ( Connections::WEBHOOK_ONLY === $interval || $delay < $interval * MINUTE_IN_SECONDS ) ) {
+				self::schedule( $id, $delay );
+				return;
 			}
+		} elseif ( 0 !== $retries ) {
+			Connections::update_state( $id, array( 'retries' => 0 ) );
 		}
 
 		if ( ! wp_next_scheduled( self::HOOK, array( $id ) ) ) {

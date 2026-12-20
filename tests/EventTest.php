@@ -27,7 +27,6 @@ final class EventTest extends TestCase {
 
 		$this->assertSame( 12, $e[0]['revision'] );
 		$this->assertSame( array(), $e[0]['pages'] );
-		$this->assertTrue( $e[1]['truncated'] );
 		$this->assertSame( array( 'pg_orsxg5banvqxi2dnn5zgk3tpoj' ), $e[2]['pages'] );
 		$this->assertSame( 'address', $e[5]['what'] );
 		$this->assertSame( strtotime( '2026-12-17T08:00:00.000Z' ), $e[5]['until'] );

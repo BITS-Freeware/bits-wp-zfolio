@@ -61,13 +61,16 @@ final class Rest {
 	}
 
 	/**
-	 * The capability to list and preview stored pages.
+	 * The capability to read stored pages before they are published: to list
+	 * them, preview them in the editor, in post previews and drafts, and see
+	 * the plugin's notes. Published content shows to every visitor.
 	 */
 	public static function capability(): string {
 		/**
-		 * Filters who may list and preview stored zFolio pages in the editor.
-		 * Narrow it (to 'publish_posts', say) for a feed not every author
-		 * should read.
+		 * Filters who may read stored zFolio pages before they are published:
+		 * list them in the editor, preview them there, in post previews and
+		 * drafts, and see the plugin's notes. Narrow it (to 'publish_posts',
+		 * say) for a feed not every author should read.
 		 *
 		 * @param string $capability Capability. Default 'edit_posts'.
 		 */

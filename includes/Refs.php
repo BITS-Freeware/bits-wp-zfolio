@@ -148,34 +148,6 @@ final class Refs {
 	}
 
 	/**
-	 * Posts that show a page.
-	 *
-	 * @param string $connection_id Connection id.
-	 * @param string $page_id       Page id.
-	 * @return list<int>
-	 */
-	public static function posts_for( string $connection_id, string $page_id ): array {
-		$query = new \WP_Query(
-			array(
-				'post_type'              => self::types(),
-				'post_status'            => 'publish',
-				'fields'                 => 'ids',
-				'posts_per_page'         => -1,
-				'no_found_rows'          => true,
-				'update_post_term_cache' => false,
-				'meta_query'             => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
-					array(
-						'key'   => self::META,
-						'value' => $connection_id . '|' . $page_id,
-					),
-				),
-			)
-		);
-
-		return array_map( 'intval', $query->posts );
-	}
-
-	/**
 	 * Posts that show any of some pages, in one query.
 	 *
 	 * @param string       $connection_id Connection id.

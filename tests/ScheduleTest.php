@@ -25,10 +25,14 @@ final class ScheduleTest extends TestCase {
 		}
 	}
 
-	public function test_polling_ignores_pending_work_for_the_regular_poll(): void {
-		$delay = Cron::regular_delay( Connections::DAILY, true, 0, 1000 );
+	public function test_polling_continues_pending_work_before_the_regular_poll(): void {
+		// A weekly or daily connection doesn't wait its interval to finish a feed.
+		$this->assertSame( Sync::CONTINUE_AFTER, Cron::regular_delay( Connections::WEEKLY, true, 0, 1000 ) );
+		$this->assertSame( Sync::CONTINUE_AFTER, Cron::regular_delay( Connections::DAILY, true, 0, 1000 ) );
+		$this->assertSame( 7200, Cron::regular_delay( Connections::DAILY, true, 0, 1000, 8200 ) );
 
-		$this->assertGreaterThanOrEqual( Connections::DAILY * 60, $delay );
+		// The regular poll still comes first when it is sooner.
+		$this->assertLessThanOrEqual( 5 * 60 + 90, Cron::regular_delay( 5, true, 0, 1000, 4600 ) );
 	}
 
 	public function test_webhook_only_has_no_regular_poll(): void {
@@ -38,8 +42,14 @@ final class ScheduleTest extends TestCase {
 
 	public function test_webhook_only_keeps_unfinished_work(): void {
 		$this->assertSame( Sync::CONTINUE_AFTER, Cron::regular_delay( Connections::WEBHOOK_ONLY, true, 0, 1000 ) );
+		$this->assertSame( 3000, Cron::regular_delay( Connections::WEBHOOK_ONLY, true, 0, 1000, 4000 ) );
 		$this->assertSame( 120, Cron::regular_delay( Connections::WEBHOOK_ONLY, false, 1120, 1000 ) );
-		$this->assertSame( 120, Cron::regular_delay( Connections::WEBHOOK_ONLY, true, 1120, 1000 ) );
+	}
+
+	public function test_every_poll_waits_out_retry_until(): void {
+		$this->assertSame( 600, Cron::regular_delay( Connections::WEBHOOK_ONLY, true, 1600, 1000 ) );
+		$this->assertSame( 600, Cron::regular_delay( Connections::DAILY, true, 1600, 1000 ) );
+		$this->assertSame( 4000, Cron::regular_delay( 15, false, 5000, 1000 ) );
 	}
 
 	public function test_retries_back_off_then_stop(): void {

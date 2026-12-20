@@ -15,13 +15,24 @@ namespace Bristlecone\Zfolio\Feed;
 class Client {
 
 	/**
+	 * The contract's cap on a manifest, in bytes.
+	 */
+	public const MAX_MANIFEST = 4 * MB_IN_BYTES;
+
+	/**
+	 * The contract's cap on a page, in bytes: a feed's pages share 50 MB, so
+	 * one page can be that large.
+	 */
+	public const MAX_PAGE = 50 * MB_IN_BYTES;
+
+	/**
 	 * Fetch the manifest.
 	 *
 	 * @param string $address Normalized feed address.
 	 * @param string $etag    ETag from the last complete sync, or ''.
 	 */
 	public function manifest( string $address, string $etag = '' ): Response {
-		return $this->get( $address, $etag );
+		return $this->get( $address, $etag, self::MAX_MANIFEST );
 	}
 
 	/**
@@ -31,7 +42,7 @@ class Client {
 	 * @param string $page_id Page id.
 	 */
 	public function page( string $address, string $page_id ): Response {
-		return $this->get( Address::page( $address, $page_id ), '' );
+		return $this->get( Address::page( $address, $page_id ), '', self::MAX_PAGE );
 	}
 
 	/**
@@ -44,10 +55,11 @@ class Client {
 	/**
 	 * One GET.
 	 *
-	 * @param string $url  Address.
-	 * @param string $etag ETag to send in If-None-Match.
+	 * @param string $url       Address.
+	 * @param string $etag      ETag to send in If-None-Match.
+	 * @param int    $max_bytes Largest body the contract allows.
 	 */
-	protected function get( string $url, string $etag ): Response {
+	protected function get( string $url, string $etag, int $max_bytes ): Response {
 		$headers = array( 'Accept' => 'application/json' );
 
 		if ( '' !== $etag ) {
@@ -61,8 +73,8 @@ class Client {
 				'redirection'         => 0,
 				'user-agent'          => self::user_agent(),
 				'headers'             => $headers,
-				// Manifests are capped at 4 MB, pages share a 50 MB feed cap.
-				'limit_response_size' => 8 * MB_IN_BYTES,
+				// One byte over the cap tells a body that is too large from one that fits.
+				'limit_response_size' => $max_bytes + 1,
 			)
 		);
 
@@ -84,10 +96,17 @@ class Client {
 			$headers_out[ $name ] = (string) $value;
 		}
 
+		$status = (int) wp_remote_retrieve_response_code( $result );
+		$body   = (string) wp_remote_retrieve_body( $result );
+
+		if ( strlen( $body ) > $max_bytes ) {
+			return Response::too_large( $status );
+		}
+
 		return Response::from_parts(
-			(int) wp_remote_retrieve_response_code( $result ),
+			$status,
 			$headers_out,
-			(string) wp_remote_retrieve_body( $result )
+			$body
 		);
 	}
 }

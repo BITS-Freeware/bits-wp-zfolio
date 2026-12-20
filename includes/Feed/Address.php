@@ -18,7 +18,7 @@ final class Address {
 	/**
 	 * Path shape for a v1 feed: /feed/v1/<token>, where the token is opaque.
 	 */
-	private const PATH_PATTERN = '#^/feed/v1/([A-Za-z0-9_-]{16,128})/?$#';
+	private const PATH_PATTERN = '#^/feed/v1/([A-Za-z0-9_-]{16,128})/?$#D';
 
 	/**
 	 * The feed host zFolio serves feeds from.
@@ -75,7 +75,7 @@ final class Address {
 			return null;
 		}
 
-		if ( ! preg_match( '/^[a-z0-9.-]+$/', $host ) || ! str_contains( $host, '.' ) || filter_var( $host, FILTER_VALIDATE_IP ) ) {
+		if ( ! preg_match( '/^[a-z0-9.-]+$/D', $host ) || ! str_contains( $host, '.' ) || filter_var( $host, FILTER_VALIDATE_IP ) ) {
 			return null;
 		}
 
@@ -96,7 +96,7 @@ final class Address {
 	 * @param string $address Normalized address.
 	 */
 	public static function mask( string $address ): string {
-		if ( ! preg_match( '#^(https://[^/]+/feed/v1/)([A-Za-z0-9_-]+)$#', $address, $match ) ) {
+		if ( ! preg_match( '#^(https://[^/]+/feed/v1/)([A-Za-z0-9_-]+)$#D', $address, $match ) ) {
 			return '';
 		}
 

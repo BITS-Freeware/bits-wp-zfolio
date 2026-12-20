@@ -4,7 +4,7 @@ Tags: documentation, knowledge base, docs, feed, content sync
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.3
-Stable tag: 1.1.0
+Stable tag: 1.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -17,7 +17,7 @@ zFolio Connector is the official zFolio plugin for WordPress. Write documentatio
 * **Connect a document or a folder.** In zFolio, choose Connect to WordPress and paste the feed address into Bristlecone → zFolio. A site can have several connections.
 * **Only published content.** Pages change on your site only when you choose Update in zFolio, so drafts never appear.
 * **Cached in WordPress.** Pages are stored in your site’s database, so visitors never wait on zFolio and an outage never empties your site.
-* **Stays current.** The plugin checks each feed for changes every 15 minutes by default (every 5, 15, 30 or 60 minutes, daily, or weekly), fetches only the pages that changed, removes pages you removed, and clears page caches for the posts that show them.
+* **Stays current.** The plugin checks each feed for changes every 15 minutes by default (every 5, 15, 30, or 60 minutes, daily, or weekly), fetches only the pages that changed, removes pages you removed, and clears page caches for the posts that show them.
 * **Instant updates with webhooks (optional).** Add the connection’s webhook address in zFolio, paste the secret, and your site updates the moment you choose Update. Every webhook is signed and checked. Once webhooks arrive, you can turn scheduled checks off and update only when zFolio sends one.
 * **Refresh by hand.** Refresh a whole connection or a single page, or clear stored content and fetch it again.
 * **Links between pages work.** Links from one zFolio page to another point at the post that shows it on your site.
@@ -28,13 +28,13 @@ Use the **zFolio Page** block, or the shortcode shown next to each page in Brist
 
 `[zfolio connection="c1a2b3c4d5" page="pg_…"]`
 
-**Mirror mode** publishes a whole feed as read-only WordPress pages in the same folders, such as `/docs/product-guide/setup/install/`. Pages appear, change, and disappear with the feed, folders list their pages, links between pages point at the mirrored pages, and a page that moves in zFolio redirects from its old address. Turn it on per connection.
+**Mirror mode** publishes a whole feed as read-only WordPress pages in the same folders, such as `/docs/product-guide/setup/install/`. Pages appear, change, and disappear with the feed, folders list their pages, links between pages point at the mirrored pages, and a page that moves in zFolio redirects from its old address. A page marked `noindex` in zFolio gets a noindex robots tag and stays out of the site’s sitemap. Turn it on per connection. The mirror’s addresses exist only while a connection uses it, and the plugin won’t use an address that a page, post type, or taxonomy already has.
 
 = External Services =
 
 This plugin connects to zFolio, a writing service run by Bristlecone IT Services, to read the documents and folders you choose to publish to your site.
 
-* **What is sent and when:** your site requests the feed and any changed pages from the feed host, `zfolio.zuuid.cc`, when you add a connection, when you choose Test Connection or Refresh Now, on each scheduled check (every 15 minutes by default, or on the schedule you choose, from every 5 minutes to weekly), and after each webhook from zFolio. If you choose to check only when zFolio sends a webhook, there are no scheduled checks; your site also checks again a few times, at growing intervals, if zFolio couldn’t be reached. The plugin accepts feed addresses on that host only. Each request carries the feed address you pasted and a User-Agent naming the plugin and WordPress versions. Nothing about your site’s visitors is sent.
+* **What is sent and when:** your site requests the feed and any changed pages from the feed host, `zfolio.zuuid.cc`, when you add a connection, when you choose Test Connection or Refresh Now, on each scheduled check (every 15 minutes by default, or on the schedule you choose, from every 5 minutes to weekly), and after each webhook from zFolio. If you choose to check only when zFolio sends a webhook, there are no scheduled checks. Your site also checks again a few times, at growing intervals, when zFolio couldn’t be reached or hasn’t caught up with a webhook yet, and tries pages it couldn’t fetch again at growing intervals. The plugin accepts feed addresses on that host only. Each request carries the feed address you pasted and a User-Agent naming the plugin and WordPress versions. Nothing about your site’s visitors is sent.
 * **Webhooks (only if you set them up):** zFolio sends your site a short signed notice when the feed changes, to the webhook address shown in Bristlecone → zFolio. The notice names the feed and the pages that changed, never their content. Your site answers with a status code and nothing else, then fetches the changes from the feed host.
 * **Images:** pages show their images from zFolio’s image host, `zfolio-images.zuuid.cc`. Each visitor’s browser loads those images from that host, which receives the visitor’s IP address and browser details, as any web host does.
 * zFolio [Terms of Use](https://bristleconeit.com/policies/terms/zsuite/zfolio/) and [Privacy Policy](https://bristleconeit.com/policies/privacy/zsuite/zfolio/).
@@ -71,9 +71,9 @@ Yes. Anyone with the address can read the feed, so the plugin hides it once save
 
 No. zFolio is the source, so mirrored pages are read-only and change only when you choose Update in zFolio. You can add them to menus like any page.
 
-= Who can pick and preview zFolio pages in the editor? =
+= Who can see zFolio pages before they are published? =
 
-Anyone who can edit posts, by default. To narrow it, for a feed not every author should read, filter `bristlecone_zfolio_editor_capability`, for example to `publish_posts`.
+Anyone who can edit posts, by default. That covers listing a feed’s pages in the block, the block’s preview in the editor, post previews and drafts that show a page, and the plugin’s notes (such as “not fetched yet”). To narrow it, for a feed not every author should read, filter `bristlecone_zfolio_editor_capability`, for example to `publish_posts`. Once a post that shows a page is published, every visitor sees it, whether it uses the block or the shortcode.
 
 = Does WordPress see my Markdown? =
 
@@ -81,13 +81,26 @@ No. zFolio sends finished HTML, and the plugin cleans it again with a fixed list
 
 == Screenshots ==
 
-1. Your zFolio connections, with their status, page count and last check.
+1. Your zFolio connections, with their status, page count, and last check.
 2. One connection's pages, each with its shortcode.
-3. Connection settings: how often to check, what to do when a feed is paused, mirror mode and webhooks.
+3. Connection settings: how often to check, what to do when a feed is paused, mirror mode, and webhooks.
 4. The zFolio Page block in the editor.
 5. A mirrored page, shown with your theme's page template.
 
 == Changelog ==
+
+= 1.1.1 =
+* A page that fails to fetch because zFolio timed out or had a server error is now tried again at growing intervals, for about 10 hours, instead of being given up after three tries. Pages that fail for good are tried again when the feed next changes, on Refresh Now, and on Clear Content.
+* A large feed that is still being fetched continues within minutes after Refresh Now or Save, whatever the Check for Updates setting.
+* If a webhook announces a change that zFolio hasn’t served yet, the site checks again shortly. Any connection now retries a failed check when that comes before its next scheduled one.
+* Mirror mode: its addresses exist only while a connection uses it, so a page or post type at `/docs/` is no longer hidden, and the plugin refuses an address something else already has. An empty Address now comes from the feed title, as the form says; existing mirrors keep their addresses.
+* Mirror mode honors `noindex` from zFolio with a robots tag and leaves those pages out of the sitemap.
+* Mirrored pages no longer replace what other plugins add to them, or other text filtered while they show.
+* The editor capability filter now also covers block previews, post previews, drafts, and the plugin’s notes. The block now renders in REST responses for published posts, as the shortcode does.
+* Pages with emoji now save on sites whose table was created without full Unicode support, and overlong dates or language tags no longer stop a page from saving.
+* Safer handling when a webhook and an update run at the same moment.
+* The block shows a clear message when the editor can’t load connections or pages.
+* Uninstalling removes every option the plugin stored, and network deactivation stops updates on every site.
 
 = 1.1.0 =
 * Check for Updates adds Daily, Weekly, and “Only when zFolio sends a webhook”. The last choice turns scheduled checks off; it becomes available once the connection has received a signed webhook.
@@ -104,6 +117,9 @@ No. zFolio sends finished HTML, and the plugin cleans it again with a fixed list
 * Mirror mode: a feed's folders and pages as read-only WordPress pages, with redirects when a page moves. Mirrored pages use the theme's page template, and an opening heading that repeats the title is dropped (filter `bristlecone_zfolio_mirror_strip_title`).
 
 == Upgrade Notice ==
+
+= 1.1.1 =
+Pages that fail to fetch are retried properly, mirror mode no longer reserves /docs/ on sites that don’t use it, and noindex pages stay out of search.
 
 = 1.1.0 =
 New Check for Updates choices: Daily, Weekly, and only when zFolio sends a webhook.

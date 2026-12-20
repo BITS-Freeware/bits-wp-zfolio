@@ -36,6 +36,7 @@ final class Response {
 	 * @param string            $sunset       Raw Sunset header.
 	 * @param string            $message      Short reason, for admins.
 	 * @param int               $current      currentVersion from a 410 body.
+	 * @param bool              $permanent    A FAILED answer that asking again won't change.
 	 */
 	public function __construct(
 		public readonly string $outcome,
@@ -47,7 +48,34 @@ final class Response {
 		public readonly string $sunset = '',
 		public readonly string $message = '',
 		public readonly int $current = 0,
+		public readonly bool $permanent = false,
 	) {}
+
+	/**
+	 * An answer for a body larger than the contract allows. Asking again
+	 * gets the same body, so it is a permanent failure.
+	 *
+	 * @param int $status HTTP status.
+	 */
+	public static function too_large( int $status ): self {
+		return new self( self::FAILED, $status, null, '', 0, '', '', 'response too large', 0, true );
+	}
+
+	/**
+	 * Whether asking again later may well succeed: a network error, a
+	 * timeout, a 5xx, a body that isn't JSON, or a feed that is paused or
+	 * turned off (the manifest says which). A 404 for a page, a retired
+	 * version, any other 4xx, and an oversized body are permanent.
+	 */
+	public function temporary(): bool {
+		return match ( $this->outcome ) {
+			self::FAILED       => ! $this->permanent && ( 0 === $this->status || 200 === $this->status || $this->status >= 500 ),
+			self::PAUSED,
+			self::REVOKED,
+			self::RATE_LIMITED => true,
+			default            => false,
+		};
+	}
 
 	/**
 	 * Interpret a raw HTTP answer.
@@ -127,12 +155,5 @@ final class Response {
 		}
 
 		return max( 30, min( 3600, $seconds ) );
-	}
-
-	/**
-	 * The ETag to send back, or '' when there is none.
-	 */
-	public function etag_for_request(): string {
-		return $this->etag;
 	}
 }

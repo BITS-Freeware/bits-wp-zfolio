@@ -143,6 +143,13 @@ final class Receiver {
 		$known = '' !== $state['feed_id'];
 		$fresh = null === $event['revision'] || ! $known || (int) $event['revision'] > (int) $state['revision'] || ! empty( $state['pending'] );
 
+		if ( $fresh && null !== $event['revision'] && in_array( $event['type'], array( 'feed.updated', 'feed.page_removed' ), true ) ) {
+			// The sync keeps checking until the manifest reaches this revision,
+			// in case zFolio's edge cache still serves an older one.
+			$revision = (int) $event['revision'];
+			Connections::update_state( $id, static fn ( array $stored ): array => array( 'wanted_revision' => max( $revision, (int) $stored['wanted_revision'] ) ) );
+		}
+
 		switch ( $event['type'] ) {
 			case 'feed.updated':
 				if ( $fresh ) {

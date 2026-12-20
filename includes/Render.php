@@ -33,6 +33,13 @@ final class Render {
 	private static array $slugs = array();
 
 	/**
+	 * Whether the editor's block preview is being rendered.
+	 *
+	 * @var bool
+	 */
+	public static bool $block_preview = false;
+
+	/**
 	 * A connection's slug to page id map, read once per request.
 	 *
 	 * @param string $connection_id Connection id.
@@ -50,6 +57,12 @@ final class Render {
 	 * @param string $class         Extra wrapper classes.
 	 */
 	public static function page( string $connection_id, string $page, string $class = '' ): string {
+		if ( self::previewing() && ! Rest::can_edit() ) {
+			// What the editor capability promises: only those who have it see
+			// a feed's pages before they are published.
+			return '';
+		}
+
 		$connection = Connections::get( $connection_id );
 
 		if ( null === $connection || '' === $page ) {
@@ -140,12 +153,26 @@ final class Render {
 	}
 
 	/**
-	 * A note only editors see; visitors get nothing.
+	 * Whether content is shown before it is published: the block's preview in
+	 * the editor, a post preview, or a draft or other unpublished post.
+	 */
+	public static function previewing(): bool {
+		if ( self::$block_preview || is_preview() ) {
+			return true;
+		}
+
+		$post = get_post();
+
+		return $post instanceof \WP_Post && ! in_array( $post->post_status, array( 'publish', 'private' ), true );
+	}
+
+	/**
+	 * A note only those with the editor capability see; visitors get nothing.
 	 *
 	 * @param string $text Note.
 	 */
 	private static function editor_note( string $text ): string {
-		if ( ! current_user_can( 'edit_posts' ) ) {
+		if ( ! Rest::can_edit() ) {
 			return '';
 		}
 

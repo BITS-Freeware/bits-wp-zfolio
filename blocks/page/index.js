@@ -12,20 +12,28 @@
 	const { addQueryArgs } = wp.url;
 
 	function usePath( path ) {
-		const [ state, setState ] = useState( { loading: !! path, items: [] } );
+		const [ state, setState ] = useState( { loading: !! path, failed: false, items: [] } );
 
 		useEffect( () => {
 			if ( ! path ) {
-				setState( { loading: false, items: [] } );
+				setState( { loading: false, failed: false, items: [] } );
 				return;
 			}
 
 			let live = true;
-			setState( { loading: true, items: [] } );
+			setState( { loading: true, failed: false, items: [] } );
 
 			apiFetch( { path } )
-				.then( ( items ) => live && setState( { loading: false, items } ) )
-				.catch( () => live && setState( { loading: false, items: [] } ) );
+				.then( ( items ) => live && setState( { loading: false, failed: false, items } ) )
+				.catch(
+					( error ) =>
+						live &&
+						setState( {
+							loading: false,
+							failed: ( error && error.code ) || 'unknown',
+							items: [],
+						} )
+				);
 
 			return () => {
 				live = false;
@@ -38,6 +46,15 @@
 	function pageLabel( page ) {
 		const depth = ( page.parents || [] ).length;
 		return '— '.repeat( depth ) + ( page.title || page.slug );
+	}
+
+	function loadError( code ) {
+		return 'rest_forbidden' === code
+			? __( 'Your account can’t pick zFolio pages. Ask an administrator.', 'bristlecone-zfolio' )
+			: __(
+					'The zFolio connections and pages couldn’t be loaded. Check that you’re still signed in, then reload the editor.',
+					'bristlecone-zfolio'
+			  );
 	}
 
 	function Edit( { attributes, setAttributes } ) {
@@ -65,16 +82,20 @@
 				options: connectionOptions,
 				onChange: ( connection ) => setAttributes( { connection, page: '' } ),
 				__nextHasNoMarginBottom: true,
+				__next40pxDefaultSize: true,
 			} ),
 			attributes.connection &&
 				( pages.loading
 					? el( Spinner )
+					: pages.failed
+					? el( 'p', null, loadError( pages.failed ) )
 					: el( SelectControl, {
 							label: __( 'Page', 'bristlecone-zfolio' ),
 							value: attributes.page,
 							options: pageOptions,
 							onChange: ( page ) => setAttributes( { page } ),
 							__nextHasNoMarginBottom: true,
+							__next40pxDefaultSize: true,
 					  } ) )
 		);
 
@@ -89,6 +110,8 @@
 
 			if ( connections.loading ) {
 				body = el( Spinner );
+			} else if ( connections.failed ) {
+				body = el( 'p', null, loadError( connections.failed ) );
 			} else if ( ! connections.items.length ) {
 				body = el(
 					'p',

@@ -24,6 +24,38 @@ final class Block {
 	 */
 	public static function register(): void {
 		add_action( 'init', array( self::class, 'register_block' ) );
+		add_filter( 'rest_request_before_callbacks', array( self::class, 'enter_preview' ), 10, 3 );
+		add_filter( 'rest_request_after_callbacks', array( self::class, 'leave_preview' ), 10, 3 );
+	}
+
+	/**
+	 * Note when the editor asks for the block's preview.
+	 *
+	 * @param mixed            $response Response so far.
+	 * @param array            $handler  Route handler.
+	 * @param \WP_REST_Request $request  Request.
+	 * @return mixed
+	 */
+	public static function enter_preview( $response, $handler, $request ) {
+		if ( $request instanceof \WP_REST_Request && str_starts_with( $request->get_route(), '/wp/v2/block-renderer/' ) ) {
+			Render::$block_preview = true;
+		}
+
+		return $response;
+	}
+
+	/**
+	 * The preview is done.
+	 *
+	 * @param mixed            $response Response.
+	 * @param array            $handler  Route handler.
+	 * @param \WP_REST_Request $request  Request.
+	 * @return mixed
+	 */
+	public static function leave_preview( $response, $handler, $request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- the filter's signature.
+		Render::$block_preview = false;
+
+		return $response;
 	}
 
 	/**
@@ -54,11 +86,6 @@ final class Block {
 	public static function render( array $attributes ): string {
 		$connection = sanitize_key( (string) ( $attributes['connection'] ?? '' ) );
 		$page       = sanitize_text_field( (string) ( $attributes['page'] ?? '' ) );
-
-		// Editor previews come through REST; visitors' views don't.
-		if ( defined( 'REST_REQUEST' ) && REST_REQUEST && ! Rest::can_edit() ) {
-			return '';
-		}
 
 		$inner = Render::page( $connection, $page );
 

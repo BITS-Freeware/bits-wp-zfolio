@@ -57,7 +57,7 @@ final class TreeTest extends TestCase {
 		);
 		$nodes   = Tree::build( 'folder', '', 'My Docs', $folders, $pages );
 
-		$this->assertSame( 'zfolio', $nodes['root']['slug'] );
+		$this->assertSame( 'my-docs', $nodes['root']['slug'] );
 		$this->assertSame( 'My Docs', $nodes['root']['title'] );
 		$this->assertSame( 'guide', $nodes['fl_aaaaaaaaaaaaaaaaaaaaaaaaaa']['slug'] );
 		$this->assertSame( 'guide-2', $nodes['pg_aaaaaaaaaaaaaaaaaaaaaaaaaa']['slug'] );
@@ -77,5 +77,24 @@ final class TreeTest extends TestCase {
 		$this->assertSame( 'handbook', $nodes['root']['slug'] );
 		$this->assertSame( 'pg_aaaaaaaaaaaaaaaaaaaaaaaaaa', $nodes['root']['page'] );
 		$this->assertSame( 'About', $nodes['root']['excerpt'] );
+	}
+
+	public function test_root_slug_comes_from_the_setting_then_the_title(): void {
+		$this->assertSame( 'handbook', Tree::root_slug( 'Handbook', 'Field Guide' ) );
+		$this->assertSame( 'field-guide', Tree::root_slug( '', 'Field Guide' ) );
+		$this->assertSame( 'zfolio', Tree::root_slug( '', '' ) );
+		$this->assertSame( 'zfolio', Tree::root_slug( '', '!!!' ) );
+	}
+
+	public function test_noindex_is_carried_to_the_node(): void {
+		$pages = array(
+			array( 'page_id' => 'pg_aaaaaaaaaaaaaaaaaaaaaaaaaa', 'slug' => 'a', 'title' => 'A', 'description' => '', 'parents' => array(), 'sort_order' => 0, 'noindex' => '1' ),
+			array( 'page_id' => 'pg_bbbbbbbbbbbbbbbbbbbbbbbbbb', 'slug' => 'b', 'title' => 'B', 'description' => '', 'parents' => array(), 'sort_order' => 1, 'noindex' => '0' ),
+		);
+		$nodes = Tree::build( 'folder', 'x', 'X', array(), $pages );
+
+		$this->assertTrue( $nodes['pg_aaaaaaaaaaaaaaaaaaaaaaaaaa']['noindex'] );
+		$this->assertFalse( $nodes['pg_bbbbbbbbbbbbbbbbbbbbbbbbbb']['noindex'] );
+		$this->assertFalse( $nodes['root']['noindex'] );
 	}
 }
