@@ -353,8 +353,37 @@ final class SiteTest extends TestCase {
 
 		Connections::update_state( $id, array( 'status' => 'revoked' ) );
 		$this->reset_caches();
-		$this->assertSame( 'draft', $this->post_for( $id, Tree::ROOT )->post_status, 'Taken down, although the setting says keep.' );
-		$this->assertSame( array(), Site::paths() );
+		$root = $this->post_for( $id, Tree::ROOT );
+		$this->assertSame( 'draft', $this->post_for( $id, self::pid( 'b' ) )->post_status, 'Taken down, although the setting says keep.' );
+		$this->assertSame( 'draft', $this->post_for( $id, self::GUIDES )->post_status );
+		$this->assertSame( array( $root->ID => '' ), Site::paths(), 'Only the front page answers.' );
+		$this->assertSame( array(), Navigation::items( $id ), 'The menu empties.' );
+
+		// The front page says so, and shows nothing of the feed.
+		$this->assertSame( 'publish', $root->post_status );
+		$this->assertSame( '', get_post_meta( $root->ID, '_bristlecone_zfolio_page', true ) );
+		$this->assertSame( '', $root->post_excerpt );
+		$this->assertTrue( Mirror::noindexed( $root ) );
+		$this->go_to( home_url( '/' ) );
+		$this->assertSame( $root->ID, get_queried_object_id() );
+		$GLOBALS['post'] = $root;
+		$html            = apply_filters( 'the_content', $root->post_content );
+		$this->assertStringContainsString( 'This site has no content yet.', $html );
+		$this->assertStringNotContainsString( 'Index text.', $html );
+		$this->go_to( home_url( '/about/' ) );
+		$this->assertSame( 0, Site::routed() );
+
+		// Blocks and shortcodes for the feed hide it too.
+		$this->assertStringNotContainsString( 'zfolio-page', \Bristlecone\Zfolio\Render::page( $id, self::pid( 'b' ) ) );
+
+		// Turned on again: everything is back.
+		Connections::update_state( $id, array( 'status' => 'active' ) );
+		$this->reset_caches();
+		$this->assertSame( 'publish', $this->post_for( $id, self::pid( 'b' ) )->post_status );
+		$this->assertSame( self::pid( 'h' ), get_post_meta( $this->post_for( $id, Tree::ROOT )->ID, '_bristlecone_zfolio_page', true ) );
+		$this->assertNotSame( array(), Navigation::items( $id ) );
+		Connections::update_state( $id, array( 'status' => 'revoked' ) );
+		$this->reset_caches();
 
 		// In mirror mode, keep means keep.
 		Connections::save( $id, array( 'site' => false ) + Connections::get( $id ) );
@@ -566,6 +595,102 @@ final class SiteTest extends TestCase {
 
 		$this->assertFalse( get_option( Site::OPTION ) );
 		$this->assertFalse( get_option( Navigation::OPTION ) );
+	}
+
+	public function test_show_only_zfolio_pages_can_be_turned_off(): void {
+		$this->site( array( 'site_only' => false ) );
+		$post = wp_insert_post( array( 'post_title' => 'Hello', 'post_status' => 'publish', 'post_name' => 'hello' ) );
+
+		$this->go_to( get_permalink( $post ) );
+		Site::step_aside();
+		$this->assertFalse( is_404(), 'Visitors see the blog.' );
+
+		$this->go_to( home_url( '/?s=Hello' ) );
+		$this->assertContains( $post, wp_list_pluck( $GLOBALS['wp_query']->posts, 'ID' ) );
+		$this->assertInstanceOf( \stdClass::class, apply_filters( 'wp_sitemaps_add_provider', new \stdClass(), 'users' ) );
+		$this->assertArrayHasKey( 'post', apply_filters( 'wp_sitemaps_post_types', array( 'post' => 1 ) ) );
+	}
+
+	public function test_a_new_classic_menu_fills_an_empty_main_location_only(): void {
+		register_nav_menus( array( 'footer' => 'Footer', 'primary' => 'Primary' ) );
+		$id = $this->site();
+
+		$this->assertSame( array( 'primary' => Navigation::menu_id() ), get_theme_mod( 'nav_menu_locations' ) );
+
+		// A menu the owner chose stays, even when the plugin's is made again.
+		$theirs = wp_create_nav_menu( 'Theirs' );
+		set_theme_mod( 'nav_menu_locations', array( 'primary' => $theirs ) );
+		wp_delete_nav_menu( Navigation::menu_id() );
+		Navigation::sync( $id );
+		$this->assertGreaterThan( 0, Navigation::menu_id() );
+		$this->assertSame( array( 'primary' => $theirs ), get_theme_mod( 'nav_menu_locations' ) );
+
+		// A new theme with an empty main location gets the menu.
+		set_theme_mod( 'nav_menu_locations', array() );
+		Navigation::switched_theme();
+		$this->assertSame( array( 'primary' => Navigation::menu_id() ), get_theme_mod( 'nav_menu_locations' ) );
+
+		unregister_nav_menu( 'footer' );
+		unregister_nav_menu( 'primary' );
+	}
+
+	public function test_addresses_wordpress_keeps_are_never_taken(): void {
+		// Page slugs can't hold a dot (the contract), and folder names lose
+		// theirs, so files such as robots.txt are never taken either.
+		$names   = array( 'robots.txt', 'favicon.ico', 'xmlrpc.php', 'wp-login.php', 'wp-cron.php', 'wp-sitemap.xml', '.well-known' );
+		$pages   = array( 'home' => self::page_entry( self::pid( 'h' ), array( 'slug' => 'index', 'title' => 'Index', 'order' => 0 ) ) );
+		$folders = array();
+
+		foreach ( $names as $n => $name ) {
+			$folder    = 'fl_' . str_repeat( chr( ord( 'a' ) + $n ), 26 );
+			$folders[] = array( 'id' => $folder, 'title' => $name, 'parents' => array(), 'order' => $n, 'indexPageId' => null );
+			$pages[]   = self::page_entry( self::pid( chr( ord( 'k' ) + $n ) ), array( 'slug' => 'page-' . $n, 'title' => 'Page ' . $n, 'parents' => array( $folder ), 'order' => $n + 1 ) );
+		}
+
+		foreach ( array( 'wp-json', 'wp-content', 'wp-includes' ) as $n => $slug ) {
+			$pages[] = self::page_entry( self::pid( chr( ord( 'x' ) + $n ) ), array( 'slug' => $slug, 'title' => $slug, 'order' => 20 + $n ) );
+		}
+
+		$id = $this->connection( array( 'mirror' => true, 'site' => true, 'takedown' => 'keep' ) );
+		$this->serve( 3, array( 'nav' => array(), 'folders' => $folders ), $pages );
+		$this->sync( $id );
+		$slugs = array_merge( $names, array( 'wp-json', 'wp-content', 'wp-includes' ) );
+
+		$addresses = Mirror::addresses( $id );
+		$this->assertCount( 1 + 2 * count( $names ) + 3, $addresses );
+
+		foreach ( $slugs as $slug ) {
+			$this->assertNotContains( $slug, $addresses, $slug );
+		}
+
+		foreach ( array( '/robots.txt', '/favicon.ico', '/wp-sitemap.xml', '/.well-known/security.txt' ) as $path ) {
+			$this->go_to( home_url( $path ) );
+			$this->assertSame( 0, Site::routed(), $path );
+		}
+
+		// WordPress's shortcuts to the dashboard and login are listed as clashes.
+		$this->assertStringContainsString( 'WordPress', Mirror::conflict( 'login' ) );
+		$this->assertStringContainsString( 'WordPress', Mirror::conflict( 'admin' ) );
+		$this->assertStringContainsString( 'WordPress', Mirror::conflict( 'dashboard' ) );
+	}
+
+	public function test_the_settings_screen_previews_addresses_before_site_mode_is_on(): void {
+		$id = $this->connection( array( 'mirror' => true, 'mirror_slug' => 'docs', 'takedown' => 'keep' ) );
+		$this->serve();
+		$this->sync( $id );
+		$this->as_admin();
+		$_GET['edit'] = $id;
+
+		ob_start();
+		\Bristlecone\Zfolio\Admin\SettingsPage::render_page();
+		$html = (string) ob_get_clean();
+
+		$this->assertStringContainsString( 'With site mode on, its pages and folders would start at these addresses: <code>/</code>, <code>/about/</code>, <code>/feed/</code>', $html );
+		$this->assertStringNotContainsString( '<code>/wp-admin/</code>', $html, 'Renamed in site mode.' );
+		$this->assertStringContainsString( 'With site mode on, the zFolio page would be shown at each:', $html );
+		$this->assertStringContainsString( '/feed/, also used by WordPress itself', $html );
+		$this->assertStringContainsString( "name=\"site_only\" value=\"1\" checked='checked'", $html, 'Show only zFolio pages is on by default.' );
+		$this->assertStringNotContainsString( 'Use in Header', $html );
 	}
 
 	/**

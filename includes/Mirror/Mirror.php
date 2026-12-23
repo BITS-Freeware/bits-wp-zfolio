@@ -156,7 +156,9 @@ final class Mirror {
 			}
 		}
 
-		$reserved = array( rest_get_url_prefix(), 'wp-admin', 'wp-content', 'wp-includes', 'feed', 'embed' );
+		// WordPress also forwards /admin/, /dashboard/, and /login/ to the
+		// dashboard and login screen, when nothing else answers there.
+		$reserved = array( rest_get_url_prefix(), 'wp-admin', 'wp-content', 'wp-includes', 'feed', 'embed', 'admin', 'dashboard', 'login' );
 
 		if ( $wp_rewrite instanceof \WP_Rewrite ) {
 			array_push( $reserved, $wp_rewrite->search_base, $wp_rewrite->comments_base, $wp_rewrite->pagination_base, $wp_rewrite->author_base );
@@ -317,7 +319,14 @@ final class Mirror {
 			return self::without_title( Render::page( $connection_id, $page, 'zfolio-mirror' ), $post );
 		}
 
-		return self::children_list( $post );
+		$list = self::children_list( $post );
+
+		if ( '' === $list && 0 === (int) $post->post_parent && Site::id() === $connection_id ) {
+			// The site's front page, with nothing published below it.
+			return '<p class="zfolio-empty">' . esc_html__( 'This site has no content yet.', 'bristlecone-zfolio' ) . '</p>';
+		}
+
+		return $list;
 	}
 
 	/**
@@ -517,7 +526,7 @@ final class Mirror {
 
 		self::$done[ $id ] = $mark;
 
-		$status = self::status( $connection, (string) $state['status'] );
+		$taken = self::status( $connection, (string) $state['status'] );
 
 		if ( 'new' === $state['status'] || ! empty( $state['pending'] ) ) {
 			return; // Wait for a complete first sync.
@@ -532,6 +541,18 @@ final class Mirror {
 			$hash[ (string) $row['page_id'] ] = (string) $row['hash'];
 		}
 
+		// A site-mode feed that was turned off keeps an empty front page, so
+		// the site says it has no content yet rather than show the blog.
+		$emptied = 'revoked' === $state['status'] && ! empty( $connection['site'] );
+
+		if ( $emptied && isset( $tree[ Tree::ROOT ] ) ) {
+			$tree[ Tree::ROOT ] = array(
+				'page'    => '',
+				'excerpt' => '',
+				'noindex' => true,
+			) + $tree[ Tree::ROOT ];
+		}
+
 		$existing   = self::posts( $id );
 		$writes     = 0;
 		$changed    = array();
@@ -542,6 +563,7 @@ final class Mirror {
 		foreach ( $tree as $key => $node ) {
 			$post      = $existing[ $key ] ?? null;
 			$parent_id = '' === $node['parent'] ? 0 : (int) ( $ids[ $node['parent'] ] ?? 0 );
+			$status    = $emptied && Tree::ROOT === $key ? 'publish' : $taken;
 
 			if ( '' !== $node['parent'] && 0 === $parent_id ) {
 				$skipped = true;

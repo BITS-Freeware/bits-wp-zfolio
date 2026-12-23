@@ -36,6 +36,7 @@ final class SettingsPage {
 	public const PAGE_SLUG   = 'bristlecone-zfolio';
 	private const ACTION     = 'bristlecone_zfolio';
 	private const NOTICE     = 'bristlecone_zfolio_notice_';
+	private const PREVIEW    = 12;
 
 	/**
 	 * Hook up.
@@ -263,6 +264,7 @@ final class SettingsPage {
 			'mirror'         => false,
 			'mirror_slug'    => '',
 			'site'           => false,
+			'site_only'      => true,
 		);
 
 		echo '<p><a href="' . esc_url( self::url() ) . '">&larr; ' . esc_html__( 'All connections', 'bristlecone-zfolio' ) . '</a></p>';
@@ -341,6 +343,56 @@ final class SettingsPage {
 	}
 
 	/**
+	 * The feed's top-level addresses in site mode, and any that something
+	 * else on the site also uses, shown before site mode is turned on too.
+	 *
+	 * @param string $id Connection id.
+	 * @param bool   $on Whether site mode is on.
+	 */
+	private static function render_site_addresses( string $id, bool $on ): void {
+		$top = array();
+
+		foreach ( Mirror::addresses( $id ) as $post_id => $path ) {
+			if ( '' === $path || str_contains( $path, '/' ) || in_array( $path, Site::reserved(), true ) ) {
+				continue; // The front page, below the top level, or renamed in site mode.
+			}
+
+			$top[ '/' . $path . '/' ] = (int) get_post_field( 'menu_order', $post_id );
+		}
+
+		asort( $top );
+		$top = array_keys( $top );
+
+		if ( ! $top ) {
+			return;
+		}
+
+		$shown = array_slice( $top, 0, self::PREVIEW );
+		$more  = count( $top ) - count( $shown );
+
+		echo '<p>' . esc_html( $on ? __( 'Its pages and folders start at these addresses:', 'bristlecone-zfolio' ) : __( 'With site mode on, its pages and folders would start at these addresses:', 'bristlecone-zfolio' ) ) . ' <code>/</code>';
+		foreach ( $shown as $path ) {
+			echo ', <code>' . esc_html( $path ) . '</code>';
+		}
+		if ( $more > 0 ) {
+			/* translators: %s: number of further addresses. */
+			echo esc_html( sprintf( _n( ', and %s more', ', and %s more', $more, 'bristlecone-zfolio' ), number_format_i18n( $more ) ) );
+		}
+		echo '</p>';
+
+		$clashes = Site::clashes( $id );
+
+		if ( $clashes ) {
+			echo '<p>' . esc_html( $on ? __( 'These addresses are also used elsewhere on the site. The zFolio page is shown at each:', 'bristlecone-zfolio' ) : __( 'These addresses are also used elsewhere on the site. With site mode on, the zFolio page would be shown at each:', 'bristlecone-zfolio' ) ) . '</p><ul class="ul-disc">';
+			foreach ( $clashes as $path => $what ) {
+				/* translators: 1: address, such as /feed/, 2: what else uses it. */
+				echo '<li>' . esc_html( sprintf( __( '%1$s, also used by %2$s', 'bristlecone-zfolio' ), '/' . $path . '/', $what ) ) . '</li>';
+			}
+			echo '</ul>';
+		}
+	}
+
+	/**
 	 * The Site Mode row of the form.
 	 *
 	 * @param array<string,mixed> $connection Connection.
@@ -353,8 +405,10 @@ final class SettingsPage {
 		$pretty = Site::pretty_permalinks();
 
 		echo '<tr><th scope="row">' . esc_html__( 'Site Mode', 'bristlecone-zfolio' ) . '</th><td>';
-		echo '<label><input type="checkbox" name="site" value="1"' . checked( $on, true, false ) . disabled( ! $on && ( '' !== $other || ! $pretty ), true, false ) . '> ' . esc_html__( 'Make this feed the whole site: its pages at the site’s own addresses, its front page as the site’s front page', 'bristlecone-zfolio' ) . '</label>';
-		echo '<p class="description">' . esc_html__( 'Needs Mirror Mode. Visitors no longer see the WordPress blog (posts, their archives and feeds, attachment pages), and search finds zFolio pages only; people who can edit posts still see everything. WordPress Pages stay. The mirror addresses forward to the new ones, and back again if you turn this off. If the feed is turned off in zFolio, its pages are taken down whatever the setting above says.', 'bristlecone-zfolio' ) . '</p>';
+		echo '<label><input type="checkbox" name="site" value="1"' . checked( $on, true, false ) . disabled( ! $on && ( '' !== $other || ! $pretty ), true, false ) . '> ' . esc_html__( 'Use as the whole site: its pages at the site’s own addresses, its front page as the site’s front page', 'bristlecone-zfolio' ) . '</label>';
+		echo '<p class="description">' . esc_html__( 'Needs Mirror Mode. The mirror addresses forward to the new ones, and back again if you turn this off. If the feed is turned off in zFolio, its pages are taken down whatever the setting above says, and the front page says the site has no content yet.', 'bristlecone-zfolio' ) . '</p>';
+		echo '<p><label><input type="checkbox" name="site_only" value="1"' . checked( ! empty( $connection['site_only'] ), true, false ) . '> ' . esc_html__( 'Show only zFolio pages', 'bristlecone-zfolio' ) . '</label></p>';
+		echo '<p class="description">' . esc_html__( 'In site mode, visitors don’t see the WordPress blog (posts, their archives and feeds, attachment pages), and search finds zFolio pages only. People who can edit posts still see everything, and WordPress Pages stay.', 'bristlecone-zfolio' ) . '</p>';
 
 		if ( ! $pretty ) {
 			/* translators: %s: link to the Permalinks settings. */
@@ -364,20 +418,16 @@ final class SettingsPage {
 			echo '<p>' . esc_html( sprintf( __( 'Only one connection can be in site mode, and “%s” is.', 'bristlecone-zfolio' ), self::label( $other ) ) ) . '</p>';
 		}
 
-		if ( $is_new || ! $on ) {
+		if ( $is_new || empty( $connection['mirror'] ) ) {
 			echo '</td></tr>';
 			return;
 		}
 
-		$clashes = Site::clashes( $id );
+		self::render_site_addresses( $id, $on );
 
-		if ( $clashes ) {
-			echo '<p>' . esc_html__( 'These addresses are also used elsewhere on the site. The zFolio page is shown at each:', 'bristlecone-zfolio' ) . '</p><ul class="ul-disc">';
-			foreach ( $clashes as $path => $what ) {
-				/* translators: 1: address, such as /feed/, 2: what else uses it. */
-				echo '<li>' . esc_html( sprintf( __( '%1$s, also used by %2$s', 'bristlecone-zfolio' ), '/' . $path . '/', $what ) ) . '</li>';
-			}
-			echo '</ul>';
+		if ( ! $on ) {
+			echo '</td></tr>';
+			return;
 		}
 
 		echo '<p><strong>' . esc_html__( 'Menus', 'bristlecone-zfolio' ) . '</strong></p>';
@@ -624,6 +674,7 @@ final class SettingsPage {
 		$mirror      = ! empty( $_POST['mirror'] );
 		$mirror_slug = isset( $_POST['mirror_slug'] ) ? sanitize_title( wp_unslash( $_POST['mirror_slug'] ) ) : '';
 		$site        = ! empty( $_POST['site'] );
+		$site_only   = ! empty( $_POST['site_only'] );
 		// phpcs:enable
 
 		$existing   = '' !== $id ? Connections::get( $id ) : null;
@@ -762,12 +813,17 @@ final class SettingsPage {
 				'mirror'         => $mirror,
 				'mirror_slug'    => $mirror_slug,
 				'site'           => $site,
+				'site_only'      => $site_only,
 			)
 		);
 
 		if ( ! empty( $existing['mirror'] ) !== $mirror || (string) ( $existing['mirror_slug'] ?? '' ) !== $mirror_slug ) {
 			Mirror::request_flush();
 			wp_schedule_single_event( time(), Mirror::HOOK, array( $id ) );
+		}
+
+		if ( $site && ! empty( $existing['site'] ) && ! empty( $existing['site_only'] ) !== $site_only ) {
+			Cache::purge_site(); // The blog's pages appear or disappear.
 		}
 
 		if ( ! empty( $existing['site'] ) !== $site ) {

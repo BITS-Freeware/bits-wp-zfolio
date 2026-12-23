@@ -64,7 +64,22 @@ final class SettingsPageTest extends TestCase {
 			'takedown'    => $connection['takedown'],
 			'math'        => $connection['math'],
 			'mirror_slug' => $connection['mirror_slug'],
-		) + ( $connection['mirror'] ? array( 'mirror' => '1' ) : array() ) + ( $connection['site'] ? array( 'site' => '1' ) : array() );
+		) + ( $connection['mirror'] ? array( 'mirror' => '1' ) : array() ) + ( $connection['site'] ? array( 'site' => '1' ) : array() ) + ( $connection['site_only'] ? array( 'site_only' => '1' ) : array() );
+	}
+
+	public function test_show_only_zfolio_pages_is_saved(): void {
+		$id = $this->connection( array( 'mirror' => true, 'site' => true, 'takedown' => 'keep' ) );
+		$this->assertTrue( Connections::get( $id )['site_only'], 'On by default.' );
+
+		$form = $this->form( $id, array() );
+		unset( $form['site_only'] );
+		$result = $this->post( 'save', $id, $form );
+
+		$this->assertTrue( $result['ok'] );
+		$this->assertFalse( Connections::get( $id )['site_only'] );
+
+		$this->post( 'save', $id, $this->form( $id, array( 'site_only' => '1' ) ) );
+		$this->assertTrue( Connections::get( $id )['site_only'] );
 	}
 
 	public function test_site_mode_needs_mirror_mode(): void {

@@ -53,7 +53,7 @@ final class Navigation {
 	 * Hook up.
 	 */
 	public static function register(): void {
-		add_action( 'after_switch_theme', array( self::class, 'sync_site' ) );
+		add_action( 'after_switch_theme', array( self::class, 'switched_theme' ) );
 	}
 
 	/**
@@ -68,14 +68,31 @@ final class Navigation {
 	}
 
 	/**
+	 * After a theme switch: keep the menu the new theme needs, and show the
+	 * classic menu in the new theme's main location if that is empty.
+	 */
+	public static function switched_theme(): void {
+		self::sync_site();
+
+		if ( '' !== Site::id() && ! wp_is_block_theme() ) {
+			self::fill_empty_location();
+		}
+	}
+
+	/**
 	 * A connection's links, with addresses on this site.
 	 *
 	 * @param string $id Connection id.
 	 * @return list<array{title:string,url:string,post:int,children:list<array{title:string,url:string,post:int,children:array{}}>}>
 	 */
 	public static function items( string $id ): array {
-		$state = Connections::state( $id );
-		$slugs = array();
+		$state      = Connections::state( $id );
+		$connection = Connections::get( $id );
+		$slugs      = array();
+
+		if ( null === $connection || 'draft' === Mirror::status( $connection, (string) $state['status'] ) ) {
+			return array(); // Taken down.
+		}
 
 		foreach ( Store::index( $id ) as $row ) {
 			$slugs[ (string) $row['page_id'] ] = (string) $row['slug'];
@@ -479,6 +496,8 @@ final class Navigation {
 	 * @return int Its term id, or 0.
 	 */
 	private static function sync_menu( string $id, string $title, array $items, int $menu_id ): int {
+		$created = false;
+
 		if ( $menu_id <= 0 || ! wp_get_nav_menu_object( $menu_id ) ) {
 			if ( wp_is_block_theme() ) {
 				return 0;
@@ -489,6 +508,8 @@ final class Navigation {
 			if ( $menu_id <= 0 ) {
 				return 0;
 			}
+
+			$created = true;
 		}
 
 		$existing = array();
@@ -520,6 +541,10 @@ final class Navigation {
 			if ( ! isset( $seen[ $key ] ) ) {
 				wp_delete_post( (int) $item->ID, true );
 			}
+		}
+
+		if ( $created ) {
+			self::fill_empty_location( $menu_id );
 		}
 
 		return $menu_id;
@@ -707,39 +732,83 @@ final class Navigation {
 	}
 
 	/**
-	 * Assign the classic menu to the classic theme's main menu location: one
-	 * named like a main or header menu, or else the first the theme has.
+	 * Assign the classic menu to the classic theme's main menu location.
 	 *
 	 * @return string '' when done, or what went wrong, for people.
 	 */
 	private static function use_location(): string {
-		$menu      = self::menu_id();
-		$locations = get_registered_nav_menus();
+		$menu = self::menu_id();
 
 		if ( 0 === $menu ) {
 			return __( 'The zFolio menu doesn’t exist yet. It is made after the next update of the site-mode connection.', 'bristlecone-zfolio' );
 		}
 
-		if ( ! $locations ) {
+		$pick = self::main_location();
+
+		if ( '' === $pick ) {
 			return __( 'The active theme has no menu locations. Add the zFolio menu with a Navigation Menu widget, or a zFolio Navigation block, instead.', 'bristlecone-zfolio' );
 		}
 
-		$pick = (string) array_key_first( $locations );
+		self::assign( $pick, $menu );
+
+		return '';
+	}
+
+	/**
+	 * Show the classic menu in the theme's main location when that location
+	 * shows no menu yet; a menu the site owner chose stays.
+	 *
+	 * @param int $menu The classic menu, or 0 for the one kept.
+	 */
+	private static function fill_empty_location( int $menu = 0 ): void {
+		$menu = $menu > 0 ? $menu : self::menu_id();
+		$pick = self::main_location();
+
+		if ( 0 === $menu || '' === $pick ) {
+			return;
+		}
+
+		$assigned = (int) ( ( (array) get_theme_mod( 'nav_menu_locations', array() ) )[ $pick ] ?? 0 );
+
+		if ( $assigned > 0 && wp_get_nav_menu_object( $assigned ) ) {
+			return;
+		}
+
+		self::assign( $pick, $menu );
+	}
+
+	/**
+	 * The classic theme's main menu location: one named like a main or
+	 * header menu, or else the first the theme has, or ''.
+	 */
+	private static function main_location(): string {
+		$locations = get_registered_nav_menus();
+
+		if ( ! $locations ) {
+			return '';
+		}
 
 		foreach ( array( 'primary', 'main', 'header', 'menu-1', 'top' ) as $name ) {
 			if ( isset( $locations[ $name ] ) ) {
-				$pick = $name;
-				break;
+				return $name;
 			}
 		}
 
-		$assigned          = (array) get_theme_mod( 'nav_menu_locations', array() );
-		$assigned[ $pick ] = $menu;
+		return (string) array_key_first( $locations );
+	}
+
+	/**
+	 * Show a menu in a location.
+	 *
+	 * @param string $location Location.
+	 * @param int    $menu     Menu term id.
+	 */
+	private static function assign( string $location, int $menu ): void {
+		$assigned              = (array) get_theme_mod( 'nav_menu_locations', array() );
+		$assigned[ $location ] = $menu;
 		set_theme_mod( 'nav_menu_locations', $assigned );
 
 		Cache::purge_site();
-
-		return '';
 	}
 
 	/**

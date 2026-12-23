@@ -8,17 +8,17 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-23T04:01:10+00:00\n"
+"POT-Creation-Date: 2026-12-23T20:19:28+00:00\n"
 "Project-Id-Version: zFolio Connector 1.2.0\n"
-"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/bristlecone-zfolio\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/bits-wp-zfolio\n"
 "X-Domain: bristlecone-zfolio\n"
 "X-Generator: WP-CLI 3.0.1\n"
 
 #. Plugin Name of the plugin
 #: bristlecone-zfolio.php:3
-#: includes/Admin/SettingsPage.php:78
-#: includes/Admin/SettingsPage.php:138
-#: includes/Admin/SettingsPage.php:1030
+#: includes/Admin/SettingsPage.php:79
+#: includes/Admin/SettingsPage.php:139
+#: includes/Admin/SettingsPage.php:1086
 msgid "zFolio Connector"
 msgstr ""
 
@@ -42,639 +42,667 @@ msgstr ""
 msgid "https://bristleconeit.com"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:79
+#: includes/Admin/SettingsPage.php:80
 #: includes/Site/Blocks.php:146
-#: includes/Site/Navigation.php:255
+#: includes/Site/Navigation.php:272
 msgid "zFolio"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:110
+#: includes/Admin/SettingsPage.php:111
 msgid "Settings"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:159
+#: includes/Admin/SettingsPage.php:160
 msgid "Each connection reads one zFolio feed. In zFolio, choose Connect to WordPress on a document or folder, then paste its feed address here."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:160
-#: includes/Admin/SettingsPage.php:269
-#: includes/Admin/SettingsPage.php:330
+#: includes/Admin/SettingsPage.php:161
+#: includes/Admin/SettingsPage.php:271
+#: includes/Admin/SettingsPage.php:332
 msgid "Add Connection"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:167
+#: includes/Admin/SettingsPage.php:168
 #: blocks/page/index.js:80
 #: blocks/site/editor.js:34
 msgid "Connection"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:167
+#: includes/Admin/SettingsPage.php:168
 msgid "Status"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:167
+#: includes/Admin/SettingsPage.php:168
 #: includes/Site/Blocks.php:206
 msgid "Pages"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:167
+#: includes/Admin/SettingsPage.php:168
 msgid "Last Checked"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:167
-#: includes/Admin/SettingsPage.php:230
+#: includes/Admin/SettingsPage.php:168
+#: includes/Admin/SettingsPage.php:231
 msgid "Shortcode"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:167
+#: includes/Admin/SettingsPage.php:168
 msgid "Actions"
 msgstr ""
 
 #. translators: %s: how long ago, such as "5 minutes ago", or "Never".
-#: includes/Admin/SettingsPage.php:183
+#: includes/Admin/SettingsPage.php:184
 #, php-format
 msgid "Last webhook: %s"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:188
+#: includes/Admin/SettingsPage.php:189
 msgid "Refresh Now"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:189
+#: includes/Admin/SettingsPage.php:190
 msgid "Test Connection"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:190
+#: includes/Admin/SettingsPage.php:191
 msgid "Edit"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:196
+#: includes/Admin/SettingsPage.php:197
 msgid "Mirror Address"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:197
+#: includes/Admin/SettingsPage.php:198
 msgid "Mirrored pages live under this address on your site. Changing it moves every mirrored page."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:202
+#: includes/Admin/SettingsPage.php:203
 msgid "Save Address"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:205
+#: includes/Admin/SettingsPage.php:206
 msgid "Clear All Content"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:206
+#: includes/Admin/SettingsPage.php:207
 msgid "Deletes every stored page and fetches each feed again on its next update. Connections stay."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:207
+#: includes/Admin/SettingsPage.php:208
 msgid "Clear All"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:207
+#: includes/Admin/SettingsPage.php:208
 msgid "Delete all stored zFolio content and fetch it again?"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:219
-#: includes/Admin/SettingsPage.php:268
+#: includes/Admin/SettingsPage.php:220
+#: includes/Admin/SettingsPage.php:270
 msgid "All connections"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:226
+#: includes/Admin/SettingsPage.php:227
 msgid "No pages yet. Choose Refresh Now on the connections list."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:230
+#: includes/Admin/SettingsPage.php:231
 #: blocks/page/index.js:93
 msgid "Page"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:230
+#: includes/Admin/SettingsPage.php:231
 msgid "Fetched"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:236
+#: includes/Admin/SettingsPage.php:237
 msgid "View"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:241
+#: includes/Admin/SettingsPage.php:242
 msgid "Refresh"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:269
+#: includes/Admin/SettingsPage.php:271
 msgid "Edit Connection"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:278
+#: includes/Admin/SettingsPage.php:280
 msgid "Name"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:280
+#: includes/Admin/SettingsPage.php:282
 msgid "Shown to editors when they pick a page. Leave empty to use the feed’s title."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:282
+#: includes/Admin/SettingsPage.php:284
 msgid "Feed Address"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:287
+#: includes/Admin/SettingsPage.php:289
 msgid "Paste the address from Connect to WordPress in zFolio. It works like a password, so it is hidden once saved."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:287
+#: includes/Admin/SettingsPage.php:289
 msgid "Leave empty to keep the current address. Paste a new one if the owner rotated it."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:290
+#: includes/Admin/SettingsPage.php:292
 msgid "Check for Updates"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:298
+#: includes/Admin/SettingsPage.php:300
 msgid "With “Only when zFolio sends a webhook”, the site checks the feed only when a webhook arrives or you choose Refresh Now. If webhooks stop arriving, the content stays as it is, so the plugin warns after 7 days without one."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:299
+#: includes/Admin/SettingsPage.php:301
 msgid "“Only when zFolio sends a webhook” becomes available once this connection has a webhook secret and has received a webhook signed with it. To send one, choose Test on the endpoint in zFolio."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:302
+#: includes/Admin/SettingsPage.php:304
 msgid "When the Feed Is Paused or Turned Off"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:303
+#: includes/Admin/SettingsPage.php:305
 msgid "Hide its content"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:304
+#: includes/Admin/SettingsPage.php:306
 msgid "Keep showing the last content, and notify admins"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:307
+#: includes/Admin/SettingsPage.php:309
 msgid "Math"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:308
+#: includes/Admin/SettingsPage.php:310
 msgid "Show formulas (MathML)"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:309
+#: includes/Admin/SettingsPage.php:311
 msgid "Show the TeX source instead"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:313
+#: includes/Admin/SettingsPage.php:315
 msgid "Mirror Mode"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:314
+#: includes/Admin/SettingsPage.php:316
 msgid "Publish every page of this feed as a WordPress page, in the same folders"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:315
+#: includes/Admin/SettingsPage.php:317
 msgid "Pages appear, change, and disappear with the feed, and keep working links when a page moves. They are read-only in WordPress; edit them in zFolio. Turning this off deletes the mirrored pages."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:316
+#: includes/Admin/SettingsPage.php:318
 msgid "Address"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:316
+#: includes/Admin/SettingsPage.php:318
 msgid "from the feed title"
 msgstr ""
 
 #. translators: %s: URL.
-#: includes/Admin/SettingsPage.php:319
+#: includes/Admin/SettingsPage.php:321
 #, php-format
 msgid "Mirrored at %s"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:330
+#: includes/Admin/SettingsPage.php:332
 msgid "Save Changes"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:332
+#: includes/Admin/SettingsPage.php:334
 msgid "Test Address Without Saving"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:337
+#: includes/Admin/SettingsPage.php:339
 msgid "Remove"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:338
+#: includes/Admin/SettingsPage.php:340
 msgid "Clear Content"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:338
+#: includes/Admin/SettingsPage.php:340
 msgid "Delete this connection’s stored pages and fetch them again?"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:339
+#: includes/Admin/SettingsPage.php:341
 msgid "Delete Connection"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:339
+#: includes/Admin/SettingsPage.php:341
 msgid "Delete this connection and its stored pages? Blocks and shortcodes that use it will show nothing."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:355
-msgid "Site Mode"
+#: includes/Admin/SettingsPage.php:373
+msgid "Its pages and folders start at these addresses:"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:356
-msgid "Make this feed the whole site: its pages at the site’s own addresses, its front page as the site’s front page"
+#: includes/Admin/SettingsPage.php:373
+msgid "With site mode on, its pages and folders would start at these addresses:"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:357
-msgid "Needs Mirror Mode. Visitors no longer see the WordPress blog (posts, their archives and feeds, attachment pages), and search finds zFolio pages only; people who can edit posts still see everything. WordPress Pages stay. The mirror addresses forward to the new ones, and back again if you turn this off. If the feed is turned off in zFolio, its pages are taken down whatever the setting above says."
-msgstr ""
-
-#. translators: %s: link to the Permalinks settings.
-#: includes/Admin/SettingsPage.php:361
+#. translators: %s: number of further addresses.
+#: includes/Admin/SettingsPage.php:379
 #, php-format
-msgid "Site mode needs pretty permalinks. Choose any structure but Plain under %s."
-msgstr ""
+msgid ", and %s more"
+msgid_plural ", and %s more"
+msgstr[0] ""
+msgstr[1] ""
 
-#: includes/Admin/SettingsPage.php:361
-msgid "Settings → Permalinks"
-msgstr ""
-
-#. translators: %s: connection name.
-#: includes/Admin/SettingsPage.php:364
-#, php-format
-msgid "Only one connection can be in site mode, and “%s” is."
-msgstr ""
-
-#: includes/Admin/SettingsPage.php:375
+#: includes/Admin/SettingsPage.php:386
 msgid "These addresses are also used elsewhere on the site. The zFolio page is shown at each:"
 msgstr ""
 
+#: includes/Admin/SettingsPage.php:386
+msgid "These addresses are also used elsewhere on the site. With site mode on, the zFolio page would be shown at each:"
+msgstr ""
+
 #. translators: 1: address, such as /feed/, 2: what else uses it.
-#: includes/Admin/SettingsPage.php:378
+#: includes/Admin/SettingsPage.php:389
 #, php-format
 msgid "%1$s, also used by %2$s"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:383
+#: includes/Admin/SettingsPage.php:407
+msgid "Site Mode"
+msgstr ""
+
+#: includes/Admin/SettingsPage.php:408
+msgid "Use as the whole site: its pages at the site’s own addresses, its front page as the site’s front page"
+msgstr ""
+
+#: includes/Admin/SettingsPage.php:409
+msgid "Needs Mirror Mode. The mirror addresses forward to the new ones, and back again if you turn this off. If the feed is turned off in zFolio, its pages are taken down whatever the setting above says, and the front page says the site has no content yet."
+msgstr ""
+
+#: includes/Admin/SettingsPage.php:410
+msgid "Show only zFolio pages"
+msgstr ""
+
+#: includes/Admin/SettingsPage.php:411
+msgid "In site mode, visitors don’t see the WordPress blog (posts, their archives and feeds, attachment pages), and search finds zFolio pages only. People who can edit posts still see everything, and WordPress Pages stay."
+msgstr ""
+
+#. translators: %s: link to the Permalinks settings.
+#: includes/Admin/SettingsPage.php:415
+#, php-format
+msgid "Site mode needs pretty permalinks. Choose any structure but Plain under %s."
+msgstr ""
+
+#: includes/Admin/SettingsPage.php:415
+msgid "Settings → Permalinks"
+msgstr ""
+
+#. translators: %s: connection name.
+#: includes/Admin/SettingsPage.php:418
+#, php-format
+msgid "Only one connection can be in site mode, and “%s” is."
+msgstr ""
+
+#: includes/Admin/SettingsPage.php:433
 msgid "Menus"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:386
+#: includes/Admin/SettingsPage.php:436
 msgid "The feed’s links are kept as the Navigation menu named after the feed. Add a zFolio Navigation block to the header, or point the header’s Navigation block at that menu. Changes made to the menu in WordPress are replaced on the next update."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:388
-#: includes/Admin/SettingsPage.php:396
+#: includes/Admin/SettingsPage.php:438
+#: includes/Admin/SettingsPage.php:446
 msgid "Use in Header"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:388
+#: includes/Admin/SettingsPage.php:438
 msgid "Show the zFolio menu in the theme’s header? The header’s first Navigation block will show it from now on."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:392
+#: includes/Admin/SettingsPage.php:442
 msgid "The feed’s links are kept as a menu named after the feed. Choose Use in Header, or assign it to a location under Appearance → Menus. Changes made to its items in WordPress are replaced on the next update."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:394
+#: includes/Admin/SettingsPage.php:444
 msgid "Open the menu"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:396
+#: includes/Admin/SettingsPage.php:446
 msgid "Show the zFolio menu in the theme’s main menu location?"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:438
+#: includes/Admin/SettingsPage.php:488
 msgid "Webhooks (Optional)"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:439
+#: includes/Admin/SettingsPage.php:489
 msgid "With a webhook, zFolio tells your site the moment you choose Update, instead of waiting for the next check. Scheduled checks keep running too, unless Check for Updates is set to “Only when zFolio sends a webhook”. Your site must be reachable from the internet over HTTPS."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:442
+#: includes/Admin/SettingsPage.php:492
 msgid "Add the connection first. Its webhook address appears here once it is saved."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:453
+#: includes/Admin/SettingsPage.php:503
 msgid "Webhook Address"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:455
+#: includes/Admin/SettingsPage.php:505
 msgid "In zFolio, open the feed’s webhooks, add an endpoint, and paste this address."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:457
+#: includes/Admin/SettingsPage.php:507
 msgid "This site doesn’t use HTTPS, so zFolio can’t send it webhooks. Scheduled checks still work."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:461
+#: includes/Admin/SettingsPage.php:511
 msgid "Webhook Secret"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:466
+#: includes/Admin/SettingsPage.php:516
 msgid "Paste the secret zFolio shows when you add the endpoint. It starts with zfwh_ and is shown only once."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:466
+#: includes/Admin/SettingsPage.php:516
 msgid "Leave empty to keep the current secret. Paste the new one if you rolled it in zFolio."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:468
+#: includes/Admin/SettingsPage.php:518
 msgid "Turn webhooks off for this connection"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:473
+#: includes/Admin/SettingsPage.php:523
 msgid "Last Webhook"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:478
+#: includes/Admin/SettingsPage.php:528
 msgid "Choose Test on the endpoint in zFolio to check that webhooks arrive."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:516
+#: includes/Admin/SettingsPage.php:566
 msgid "You are not allowed to do that."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:527
+#: includes/Admin/SettingsPage.php:577
 msgid "That connection no longer exists."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:552
-#: includes/Admin/SettingsPage.php:585
-#: includes/Admin/SettingsPage.php:606
+#: includes/Admin/SettingsPage.php:602
+#: includes/Admin/SettingsPage.php:635
+#: includes/Admin/SettingsPage.php:656
 msgid "Nothing to do."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:559
+#: includes/Admin/SettingsPage.php:609
 msgid "Content cleared. It will be fetched again in a moment."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:566
+#: includes/Admin/SettingsPage.php:616
 msgid "All content cleared. It will be fetched again in a moment."
 msgstr ""
 
 #. translators: 1: address, such as /docs/, 2: what uses it, such as the page “Docs”.
-#: includes/Admin/SettingsPage.php:576
+#: includes/Admin/SettingsPage.php:626
 #, php-format
 msgid "The mirror address wasn’t changed: %1$s is already used by %2$s. Choose another address."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:581
+#: includes/Admin/SettingsPage.php:631
 msgid "Mirror address saved."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:586
+#: includes/Admin/SettingsPage.php:636
 msgid "The theme’s header now shows the zFolio menu."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:602
+#: includes/Admin/SettingsPage.php:652
 msgid "Connection deleted."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:638
+#: includes/Admin/SettingsPage.php:689
 msgid "That doesn’t look like a zFolio feed address. It should start with https://zfolio.zuuid.cc/feed/v1/."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:648
+#: includes/Admin/SettingsPage.php:699
 msgid "Paste a feed address to test."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:652
+#: includes/Admin/SettingsPage.php:703
 msgid "Nothing was saved."
 msgstr ""
 
 #. translators: %s: what went wrong.
-#: includes/Admin/SettingsPage.php:664
+#: includes/Admin/SettingsPage.php:715
 #, php-format
 msgid "The new address didn’t work: %s The current address is kept."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:668
+#: includes/Admin/SettingsPage.php:719
 msgid "The new address is for a different feed, so the current address is kept. To switch this connection to another feed, choose Clear Content first, or add a new connection."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:675
+#: includes/Admin/SettingsPage.php:726
 msgid "A feed address is required."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:685
+#: includes/Admin/SettingsPage.php:736
 msgid "That doesn’t look like a zFolio webhook secret. It should start with zfwh_."
 msgstr ""
 
 #. translators: %s: the Check for Updates choice used instead, such as "Every 15 minutes".
-#: includes/Admin/SettingsPage.php:709
+#: includes/Admin/SettingsPage.php:760
 #, php-format
 msgid "Check for Updates is set to “%s”, because webhooks are off for this connection."
 msgstr ""
 
 #. translators: %s: the Check for Updates choice used instead, such as "Every 15 minutes".
-#: includes/Admin/SettingsPage.php:712
+#: includes/Admin/SettingsPage.php:763
 #, php-format
 msgid "Check for Updates is set to “%s” until a webhook signed with this connection’s secret arrives. Choose Test on the endpoint in zFolio, then choose “Only when zFolio sends a webhook” again."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:729
+#: includes/Admin/SettingsPage.php:780
 msgid "Site mode wasn’t turned on: it needs Mirror Mode. Turn on both."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:733
+#: includes/Admin/SettingsPage.php:784
 msgid "Site mode wasn’t turned on: it needs pretty permalinks. Choose any structure but Plain under Settings → Permalinks."
 msgstr ""
 
 #. translators: %s: connection name.
-#: includes/Admin/SettingsPage.php:740
+#: includes/Admin/SettingsPage.php:791
 #, php-format
 msgid "Site mode wasn’t turned on: only one connection can be in site mode, and “%s” is."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:746
+#: includes/Admin/SettingsPage.php:797
 msgid "While the feed is paused, the site keeps showing its last content (you can change this). If the feed is turned off in zFolio, its pages are taken down."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:815
+#: includes/Admin/SettingsPage.php:871
 msgid "Connection added. Its pages will be fetched in a moment."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:815
+#: includes/Admin/SettingsPage.php:871
 msgid "Connection saved."
 msgstr ""
 
 #. translators: 1: address, such as /docs/, 2: what uses it, such as the page “Docs”.
-#: includes/Admin/SettingsPage.php:834
+#: includes/Admin/SettingsPage.php:890
 #, php-format
 msgid "Mirror mode wasn’t turned on: %1$s is already used by %2$s. Change the Mirror Address on the connections list first."
 msgstr ""
 
 #. translators: %s: address, such as /docs/handbook/.
-#: includes/Admin/SettingsPage.php:847
+#: includes/Admin/SettingsPage.php:903
 #, php-format
 msgid "Another mirrored connection already uses %s. Choose a different Address for this one."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:896
+#: includes/Admin/SettingsPage.php:952
 msgid "zFolio answered, but the plugin can’t read the feed."
 msgstr ""
 
 #. translators: 1: feed title, 2: number of pages.
-#: includes/Admin/SettingsPage.php:905
+#: includes/Admin/SettingsPage.php:961
 #, php-format
 msgid "Connected to “%1$s”, %2$d page."
 msgid_plural "Connected to “%1$s”, %2$d pages."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/Admin/SettingsPage.php:914
+#: includes/Admin/SettingsPage.php:970
 #: includes/Sync.php:165
 msgid "The feed is paused by its owner in zFolio."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:915
+#: includes/Admin/SettingsPage.php:971
 #: includes/Sync.php:166
 msgid "The feed was turned off in zFolio."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:916
+#: includes/Admin/SettingsPage.php:972
 msgid "zFolio doesn’t recognize this feed address."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:917
+#: includes/Admin/SettingsPage.php:973
 msgid "zFolio asked the site to slow down. Try again in a minute."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:918
+#: includes/Admin/SettingsPage.php:974
 #: includes/Sync.php:179
 msgid "zFolio no longer serves this version of the feed. Update the plugin."
 msgstr ""
 
 #. translators: %s: short technical reason.
-#: includes/Admin/SettingsPage.php:920
+#: includes/Admin/SettingsPage.php:976
 #, php-format
 msgid "zFolio couldn’t be reached (%s)."
 msgstr ""
 
 #. translators: %s: connection name.
-#: includes/Admin/SettingsPage.php:981
+#: includes/Admin/SettingsPage.php:1037
 #, php-format
 msgid "%s: zFolio retired this version of its feed. Update zFolio Connector to keep the content current."
 msgstr ""
 
 #. translators: %s: connection name.
-#: includes/Admin/SettingsPage.php:984
+#: includes/Admin/SettingsPage.php:1040
 #, php-format
 msgid "%s: zFolio will retire this version of its feed. Update zFolio Connector before then."
 msgstr ""
 
 #. translators: 1: connection name, 2: date.
-#: includes/Admin/SettingsPage.php:990
+#: includes/Admin/SettingsPage.php:1046
 #, php-format
 msgid "%1$s: the owner rotated the feed address in zFolio. Paste the new address before %2$s, when the old one stops working."
 msgstr ""
 
 #. translators: %s: connection name.
-#: includes/Admin/SettingsPage.php:993
+#: includes/Admin/SettingsPage.php:1049
 #, php-format
 msgid "%s: the owner rotated the feed address in zFolio. Paste the new address."
 msgstr ""
 
 #. translators: 1: connection name, 2: date.
-#: includes/Admin/SettingsPage.php:1000
+#: includes/Admin/SettingsPage.php:1056
 #, php-format
 msgid "%1$s: the webhook secret was rolled in zFolio. Paste the new secret before %2$s, or webhooks will stop arriving."
 msgstr ""
 
 #. translators: %s: connection name.
-#: includes/Admin/SettingsPage.php:1003
+#: includes/Admin/SettingsPage.php:1059
 #, php-format
 msgid "%s: the webhook secret was rolled in zFolio. Paste the new secret."
 msgstr ""
 
 #. translators: 1: connection name, 2: number of days.
-#: includes/Admin/SettingsPage.php:1010
+#: includes/Admin/SettingsPage.php:1066
 #, php-format
 msgid "%1$s: no webhook has arrived from zFolio in over %2$d days, and this connection checks the feed only when one does. If the feed changed in that time, check the endpoint in zFolio, or choose another Check for Updates setting."
 msgstr ""
 
 #. translators: %s: connection name.
-#: includes/Admin/SettingsPage.php:1013
+#: includes/Admin/SettingsPage.php:1069
 #, php-format
 msgid "%s: this connection checks the feed only when zFolio sends a webhook, but none has arrived yet. Check the endpoint in zFolio, or choose another Check for Updates setting."
 msgstr ""
 
 #. translators: %s: connection name.
-#: includes/Admin/SettingsPage.php:1019
+#: includes/Admin/SettingsPage.php:1075
 #, php-format
 msgid "%s: the feed is paused by its owner in zFolio."
 msgstr ""
 
 #. translators: %s: connection name.
-#: includes/Admin/SettingsPage.php:1022
+#: includes/Admin/SettingsPage.php:1078
 #, php-format
 msgid "%s: the feed was turned off in zFolio."
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:1034
+#: includes/Admin/SettingsPage.php:1090
 msgid "Open zFolio settings"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:1044
+#: includes/Admin/SettingsPage.php:1100
 msgid "Connected"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:1045
+#: includes/Admin/SettingsPage.php:1101
 msgid "Paused in zFolio"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:1046
+#: includes/Admin/SettingsPage.php:1102
 msgid "Turned off in zFolio"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:1047
+#: includes/Admin/SettingsPage.php:1103
 msgid "Waiting for the first update"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:1051
+#: includes/Admin/SettingsPage.php:1107
 msgid "still fetching pages"
 msgstr ""
 
 #. translators: %s: short technical reason.
-#: includes/Admin/SettingsPage.php:1056
+#: includes/Admin/SettingsPage.php:1112
 #, php-format
 msgid "last problem: %s"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:1069
+#: includes/Admin/SettingsPage.php:1125
 msgid "Only when zFolio sends a webhook"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:1070
+#: includes/Admin/SettingsPage.php:1126
 msgid "Daily"
 msgstr ""
 
-#: includes/Admin/SettingsPage.php:1071
+#: includes/Admin/SettingsPage.php:1127
 msgid "Weekly"
 msgstr ""
 
 #. translators: %d: minutes.
-#: includes/Admin/SettingsPage.php:1073
+#: includes/Admin/SettingsPage.php:1129
 #, php-format
 msgid "Every %d minute"
 msgid_plural "Every %d minutes"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/Admin/SettingsPage.php:1084
-#: includes/Admin/SettingsPage.php:1098
+#: includes/Admin/SettingsPage.php:1140
+#: includes/Admin/SettingsPage.php:1154
 msgid "Never"
 msgstr ""
 
 #. translators: 1: human time difference, 2: date and time.
-#: includes/Admin/SettingsPage.php:1088
+#: includes/Admin/SettingsPage.php:1144
 #, php-format
 msgid "%1$s ago (%2$s)"
 msgstr ""
 
 #. translators: %s: human time difference.
-#: includes/Admin/SettingsPage.php:1102
+#: includes/Admin/SettingsPage.php:1158
 #, php-format
 msgid "%s ago"
 msgstr ""
@@ -697,29 +725,33 @@ msgstr ""
 msgid "the taxonomy “%s”"
 msgstr ""
 
-#: includes/Mirror/Mirror.php:166
+#: includes/Mirror/Mirror.php:168
 msgid "WordPress itself"
 msgstr ""
 
-#: includes/Mirror/Mirror.php:193
+#: includes/Mirror/Mirror.php:195
 msgid "zFolio Pages"
 msgstr ""
 
-#: includes/Mirror/Mirror.php:194
+#: includes/Mirror/Mirror.php:196
 #: blocks/page/index.js:105
 #: blocks/page/index.js:127
 msgid "zFolio Page"
 msgstr ""
 
-#: includes/Render.php:69
+#: includes/Mirror/Mirror.php:326
+msgid "This site has no content yet."
+msgstr ""
+
+#: includes/Render.php:70
 msgid "Choose a zFolio connection and page."
 msgstr ""
 
-#: includes/Render.php:75
+#: includes/Render.php:76
 msgid "This zFolio feed is paused or turned off, so this content is hidden."
 msgstr ""
 
-#: includes/Render.php:81
+#: includes/Render.php:82
 msgid "This zFolio page hasn’t been fetched yet."
 msgstr ""
 
@@ -736,28 +768,28 @@ msgid "%s →"
 msgstr ""
 
 #. translators: %s: feed title.
-#: includes/Site/Navigation.php:535
+#: includes/Site/Navigation.php:560
 #, php-format
 msgid "zFolio: %s"
 msgstr ""
 
-#: includes/Site/Navigation.php:648
+#: includes/Site/Navigation.php:673
 msgid "The zFolio Navigation menu doesn’t exist yet. It is made after the next update of the site-mode connection."
 msgstr ""
 
-#: includes/Site/Navigation.php:654
+#: includes/Site/Navigation.php:679
 msgid "The theme has no header template part. Add a zFolio Navigation block where the theme shows its menu."
 msgstr ""
 
-#: includes/Site/Navigation.php:665
+#: includes/Site/Navigation.php:690
 msgid "The theme’s header has no Navigation block. Add a zFolio Navigation block to the header in the Site Editor."
 msgstr ""
 
-#: includes/Site/Navigation.php:720
+#: includes/Site/Navigation.php:743
 msgid "The zFolio menu doesn’t exist yet. It is made after the next update of the site-mode connection."
 msgstr ""
 
-#: includes/Site/Navigation.php:724
+#: includes/Site/Navigation.php:749
 msgid "The active theme has no menu locations. Add the zFolio menu with a Navigation Menu widget, or a zFolio Navigation block, instead."
 msgstr ""
 

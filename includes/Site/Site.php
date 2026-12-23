@@ -343,17 +343,30 @@ final class Site {
 	 * Whether WordPress's own blog steps aside for this visitor.
 	 */
 	private static function hides_blog(): bool {
-		if ( '' === self::id() || ! self::paths() || current_user_can( 'edit_posts' ) ) {
+		return ! current_user_can( 'edit_posts' ) && self::shows_only_zfolio();
+	}
+
+	/**
+	 * Whether site mode is serving pages with Show Only zFolio Pages on.
+	 */
+	private static function shows_only_zfolio(): bool {
+		$id = self::id();
+
+		if ( '' === $id || ! self::paths() ) {
 			return false;
 		}
 
+		$connection = Connections::get( $id );
+
 		/**
 		 * Whether site mode hides WordPress's own blog from visitors: posts,
-		 * their archives and feeds, attachment pages, and posts in search.
+		 * their archives and feeds, attachment pages, and posts in search and
+		 * the sitemap.
 		 *
-		 * @param bool $hide Default true.
+		 * @param bool   $hide Default: the connection's Show Only zFolio Pages setting.
+		 * @param string $id   Connection id.
 		 */
-		return (bool) apply_filters( 'bristlecone_zfolio_site_hides_blog', true );
+		return (bool) apply_filters( 'bristlecone_zfolio_site_hides_blog', ! empty( $connection['site_only'] ), $id );
 	}
 
 	/**
@@ -400,7 +413,7 @@ final class Site {
 	 * @return mixed
 	 */
 	public static function sitemap_provider( $provider, $name ) {
-		if ( '' !== self::id() && self::paths() && in_array( $name, array( 'users', 'taxonomies' ), true ) && apply_filters( 'bristlecone_zfolio_site_hides_blog', true ) ) {
+		if ( in_array( $name, array( 'users', 'taxonomies' ), true ) && self::shows_only_zfolio() ) {
 			return false;
 		}
 
@@ -414,7 +427,7 @@ final class Site {
 	 * @return array<string,mixed>
 	 */
 	public static function sitemap_types( $types ) {
-		if ( is_array( $types ) && '' !== self::id() && self::paths() && apply_filters( 'bristlecone_zfolio_site_hides_blog', true ) ) {
+		if ( is_array( $types ) && self::shows_only_zfolio() ) {
 			unset( $types['post'] );
 		}
 
@@ -470,8 +483,8 @@ final class Site {
 		$out = array();
 
 		foreach ( Mirror::addresses( $id ) as $path ) {
-			if ( '' === $path || str_contains( $path, '/' ) ) {
-				continue;
+			if ( '' === $path || str_contains( $path, '/' ) || in_array( $path, self::reserved(), true ) ) {
+				continue; // Not at the top level, or renamed in site mode.
 			}
 
 			$what = Mirror::conflict( $path );
