@@ -20,6 +20,8 @@ use Bristlecone\Zfolio\Store;
 use Bristlecone\Zfolio\Sync;
 use Bristlecone\Zfolio\Mirror\Mirror;
 use Bristlecone\Zfolio\Mirror\Tree;
+use Bristlecone\Zfolio\Site\Navigation;
+use Bristlecone\Zfolio\Site\Site;
 use Bristlecone\Zfolio\Webhook\Receiver;
 use Bristlecone\Zfolio\Webhook\Signature;
 
@@ -260,6 +262,7 @@ final class SettingsPage {
 			'webhook_secret' => '',
 			'mirror'         => false,
 			'mirror_slug'    => '',
+			'site'           => false,
 		);
 
 		echo '<p><a href="' . esc_url( self::url() ) . '">&larr; ' . esc_html__( 'All connections', 'bristlecone-zfolio' ) . '</a></p>';
@@ -317,6 +320,8 @@ final class SettingsPage {
 		}
 		echo '</td></tr>';
 
+		self::render_site_fields( $connection, $is_new );
+
 		echo '</tbody></table>';
 
 		self::render_webhook_fields( $connection, $is_new );
@@ -333,6 +338,94 @@ final class SettingsPage {
 			self::action_button( 'clear', (string) $connection['id'], __( 'Clear Content', 'bristlecone-zfolio' ), '', __( 'Delete this connection’s stored pages and fetch them again?', 'bristlecone-zfolio' ) );
 			self::action_button( 'delete', (string) $connection['id'], __( 'Delete Connection', 'bristlecone-zfolio' ), 'button-link-delete', __( 'Delete this connection and its stored pages? Blocks and shortcodes that use it will show nothing.', 'bristlecone-zfolio' ) );
 		}
+	}
+
+	/**
+	 * The Site Mode row of the form.
+	 *
+	 * @param array<string,mixed> $connection Connection.
+	 * @param bool                $is_new     Whether it is unsaved.
+	 */
+	private static function render_site_fields( array $connection, bool $is_new ): void {
+		$id     = (string) $connection['id'];
+		$on     = ! empty( $connection['site'] );
+		$other  = self::site_connection_other_than( $id );
+		$pretty = Site::pretty_permalinks();
+
+		echo '<tr><th scope="row">' . esc_html__( 'Site Mode', 'bristlecone-zfolio' ) . '</th><td>';
+		echo '<label><input type="checkbox" name="site" value="1"' . checked( $on, true, false ) . disabled( ! $on && ( '' !== $other || ! $pretty ), true, false ) . '> ' . esc_html__( 'Make this feed the whole site: its pages at the site’s own addresses, its front page as the site’s front page', 'bristlecone-zfolio' ) . '</label>';
+		echo '<p class="description">' . esc_html__( 'Needs Mirror Mode. Visitors no longer see the WordPress blog (posts, their archives and feeds, attachment pages), and search finds zFolio pages only; people who can edit posts still see everything. WordPress Pages stay. The mirror addresses forward to the new ones, and back again if you turn this off. If the feed is turned off in zFolio, its pages are taken down whatever the setting above says.', 'bristlecone-zfolio' ) . '</p>';
+
+		if ( ! $pretty ) {
+			/* translators: %s: link to the Permalinks settings. */
+			echo '<p>' . wp_kses( sprintf( __( 'Site mode needs pretty permalinks. Choose any structure but Plain under %s.', 'bristlecone-zfolio' ), '<a href="' . esc_url( admin_url( 'options-permalink.php' ) ) . '">' . esc_html__( 'Settings → Permalinks', 'bristlecone-zfolio' ) . '</a>' ), array( 'a' => array( 'href' => true ) ) ) . '</p>';
+		} elseif ( '' !== $other && ! $on ) {
+			/* translators: %s: connection name. */
+			echo '<p>' . esc_html( sprintf( __( 'Only one connection can be in site mode, and “%s” is.', 'bristlecone-zfolio' ), self::label( $other ) ) ) . '</p>';
+		}
+
+		if ( $is_new || ! $on ) {
+			echo '</td></tr>';
+			return;
+		}
+
+		$clashes = Site::clashes( $id );
+
+		if ( $clashes ) {
+			echo '<p>' . esc_html__( 'These addresses are also used elsewhere on the site. The zFolio page is shown at each:', 'bristlecone-zfolio' ) . '</p><ul class="ul-disc">';
+			foreach ( $clashes as $path => $what ) {
+				/* translators: 1: address, such as /feed/, 2: what else uses it. */
+				echo '<li>' . esc_html( sprintf( __( '%1$s, also used by %2$s', 'bristlecone-zfolio' ), '/' . $path . '/', $what ) ) . '</li>';
+			}
+			echo '</ul>';
+		}
+
+		echo '<p><strong>' . esc_html__( 'Menus', 'bristlecone-zfolio' ) . '</strong></p>';
+
+		if ( wp_is_block_theme() ) {
+			echo '<p>' . esc_html__( 'The feed’s links are kept as the Navigation menu named after the feed. Add a zFolio Navigation block to the header, or point the header’s Navigation block at that menu. Changes made to the menu in WordPress are replaced on the next update.', 'bristlecone-zfolio' ) . '</p>';
+			if ( Navigation::navigation_id() > 0 ) {
+				self::action_button( 'use_header', $id, __( 'Use in Header', 'bristlecone-zfolio' ), '', __( 'Show the zFolio menu in the theme’s header? The header’s first Navigation block will show it from now on.', 'bristlecone-zfolio' ) );
+			}
+		} else {
+			$menu = Navigation::menu_id();
+			echo '<p>' . esc_html__( 'The feed’s links are kept as a menu named after the feed. Choose Use in Header, or assign it to a location under Appearance → Menus. Changes made to its items in WordPress are replaced on the next update.', 'bristlecone-zfolio' ) . '</p>';
+			if ( $menu > 0 ) {
+				echo '<p><a href="' . esc_url( admin_url( 'nav-menus.php?action=edit&menu=' . $menu ) ) . '">' . esc_html__( 'Open the menu', 'bristlecone-zfolio' ) . '</a></p>';
+				if ( get_registered_nav_menus() ) {
+					self::action_button( 'use_header', $id, __( 'Use in Header', 'bristlecone-zfolio' ), '', __( 'Show the zFolio menu in the theme’s main menu location?', 'bristlecone-zfolio' ) );
+				}
+			}
+		}
+
+		echo '</td></tr>';
+	}
+
+	/**
+	 * Another connection that is in site mode, or ''.
+	 *
+	 * @param string $id This connection's id, '' for new.
+	 */
+	private static function site_connection_other_than( string $id ): string {
+		foreach ( Connections::all() as $other_id => $other ) {
+			if ( $other_id !== $id && ! empty( $other['site'] ) ) {
+				return (string) $other_id;
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * A connection's name for people.
+	 *
+	 * @param string $id Connection id.
+	 */
+	private static function label( string $id ): string {
+		$connection = Connections::get( $id );
+		$label      = (string) ( $connection['label'] ?? '' );
+
+		return '' !== $label ? $label : (string) Connections::state( $id )['title'];
 	}
 
 	/**
@@ -488,6 +581,11 @@ final class SettingsPage {
 				self::redirect( __( 'Mirror address saved.', 'bristlecone-zfolio' ), true );
 				break;
 
+			case 'use_header':
+				$problem = '' !== $id && Site::id() === $id ? Navigation::use_in_header() : __( 'Nothing to do.', 'bristlecone-zfolio' );
+				self::redirect( '' === $problem ? __( 'The theme’s header now shows the zFolio menu.', 'bristlecone-zfolio' ) : $problem, '' === $problem, array( 'edit' => $id ) );
+				break;
+
 			case 'delete':
 				if ( ! empty( Connections::get( $id )['mirror'] ) ) {
 					// The last mirrored connection takes the mirror's addresses with it.
@@ -498,6 +596,9 @@ final class SettingsPage {
 				Store::clear( $id );
 				Cron::unschedule( $id );
 				Connections::delete( $id );
+				// Forget its root addresses and remove its menus.
+				Site::rebuild( $id );
+				Navigation::sync( $id );
 				self::redirect( __( 'Connection deleted.', 'bristlecone-zfolio' ), true );
 				break;
 		}
@@ -522,6 +623,7 @@ final class SettingsPage {
 		$test_first  = ! empty( $_POST['test_first'] );
 		$mirror      = ! empty( $_POST['mirror'] );
 		$mirror_slug = isset( $_POST['mirror_slug'] ) ? sanitize_title( wp_unslash( $_POST['mirror_slug'] ) ) : '';
+		$site        = ! empty( $_POST['site'] );
 		// phpcs:enable
 
 		$existing   = '' !== $id ? Connections::get( $id ) : null;
@@ -601,12 +703,14 @@ final class SettingsPage {
 			$proven = ! $new && ! $secret_changed && Connections::can_use_webhook_only( array( 'webhook_secret' => $secret ), $state );
 
 			if ( ! $proven ) {
-				$interval      = Connections::WEBHOOK_ONLY === (int) ( $existing['interval'] ?? 15 ) ? 15 : (int) ( $existing['interval'] ?? 15 );
-				$interval_note = ' ' . ( '' === $secret
+				$interval = Connections::WEBHOOK_ONLY === (int) ( $existing['interval'] ?? 15 ) ? 15 : (int) ( $existing['interval'] ?? 15 );
+				if ( '' === $secret ) {
 					/* translators: %s: the Check for Updates choice used instead, such as "Every 15 minutes". */
-					? sprintf( __( 'Check for Updates is set to “%s”, because webhooks are off for this connection.', 'bristlecone-zfolio' ), self::interval_text( $interval ) )
+					$interval_note = ' ' . sprintf( __( 'Check for Updates is set to “%s”, because webhooks are off for this connection.', 'bristlecone-zfolio' ), self::interval_text( $interval ) );
+				} else {
 					/* translators: %s: the Check for Updates choice used instead, such as "Every 15 minutes". */
-					: sprintf( __( 'Check for Updates is set to “%s” until a webhook signed with this connection’s secret arrives. Choose Test on the endpoint in zFolio, then choose “Only when zFolio sends a webhook” again.', 'bristlecone-zfolio' ), self::interval_text( $interval ) ) );
+					$interval_note = ' ' . sprintf( __( 'Check for Updates is set to “%s” until a webhook signed with this connection’s secret arrives. Choose Test on the endpoint in zFolio, then choose “Only when zFolio sends a webhook” again.', 'bristlecone-zfolio' ), self::interval_text( $interval ) );
+				}
 			}
 		}
 
@@ -618,7 +722,33 @@ final class SettingsPage {
 			}
 		}
 
-		$id = $new ? Connections::new_id() : $id;
+		$site_note = '';
+
+		if ( $site && empty( $existing['site'] ) ) {
+			if ( ! $mirror ) {
+				self::redirect( __( 'Site mode wasn’t turned on: it needs Mirror Mode. Turn on both.', 'bristlecone-zfolio' ), false, array( 'edit' => '' !== $id ? $id : 'new' ) );
+			}
+
+			if ( ! Site::pretty_permalinks() ) {
+				self::redirect( __( 'Site mode wasn’t turned on: it needs pretty permalinks. Choose any structure but Plain under Settings → Permalinks.', 'bristlecone-zfolio' ), false, array( 'edit' => '' !== $id ? $id : 'new' ) );
+			}
+
+			$other = self::site_connection_other_than( $id );
+
+			if ( '' !== $other ) {
+				/* translators: %s: connection name. */
+				self::redirect( sprintf( __( 'Site mode wasn’t turned on: only one connection can be in site mode, and “%s” is.', 'bristlecone-zfolio' ), self::label( $other ) ), false, array( 'edit' => '' !== $id ? $id : 'new' ) );
+			}
+
+			if ( 'hide' === $takedown ) {
+				// Hiding a paused feed would blank the whole site.
+				$takedown  = 'keep';
+				$site_note = ' ' . __( 'While the feed is paused, the site keeps showing its last content (you can change this). If the feed is turned off in zFolio, its pages are taken down.', 'bristlecone-zfolio' );
+			}
+		}
+
+		$site = $site && $mirror;
+		$id   = $new ? Connections::new_id() : $id;
 
 		Connections::save(
 			$id,
@@ -631,12 +761,25 @@ final class SettingsPage {
 				'webhook_secret' => $secret,
 				'mirror'         => $mirror,
 				'mirror_slug'    => $mirror_slug,
+				'site'           => $site,
 			)
 		);
 
 		if ( ! empty( $existing['mirror'] ) !== $mirror || (string) ( $existing['mirror_slug'] ?? '' ) !== $mirror_slug ) {
 			Mirror::request_flush();
 			wp_schedule_single_event( time(), Mirror::HOOK, array( $id ) );
+		}
+
+		if ( ! empty( $existing['site'] ) !== $site ) {
+			// The addresses change at once; the reconcile then renames any
+			// page whose address WordPress keeps for itself.
+			Site::rebuild( $id );
+			Navigation::sync( $id );
+			Cache::purge_site();
+
+			if ( ! wp_next_scheduled( Mirror::HOOK, array( $id ) ) ) {
+				wp_schedule_single_event( time(), Mirror::HOOK, array( $id ) );
+			}
 		}
 
 		if ( $changed ) {
@@ -669,7 +812,7 @@ final class SettingsPage {
 		Cache::purge_connection( $id );
 		Cron::schedule( $id, $new || $changed ? 5 : null );
 
-		self::redirect( ( $new ? __( 'Connection added. Its pages will be fetched in a moment.', 'bristlecone-zfolio' ) : __( 'Connection saved.', 'bristlecone-zfolio' ) ) . $interval_note, true );
+		self::redirect( ( $new ? __( 'Connection added. Its pages will be fetched in a moment.', 'bristlecone-zfolio' ) : __( 'Connection saved.', 'bristlecone-zfolio' ) ) . $interval_note . $site_note, true );
 	}
 
 	/**
@@ -842,35 +985,41 @@ final class SettingsPage {
 			}
 
 			if ( (int) $state['address_rotated'] > 0 ) {
-				$lines[] = (int) $state['address_rotated'] > time()
+				if ( (int) $state['address_rotated'] > time() ) {
 					/* translators: 1: connection name, 2: date. */
-					? sprintf( __( '%1$s: the owner rotated the feed address in zFolio. Paste the new address before %2$s, when the old one stops working.', 'bristlecone-zfolio' ), $name, wp_date( get_option( 'date_format' ), (int) $state['address_rotated'] ) )
+					$lines[] = sprintf( __( '%1$s: the owner rotated the feed address in zFolio. Paste the new address before %2$s, when the old one stops working.', 'bristlecone-zfolio' ), $name, wp_date( get_option( 'date_format' ), (int) $state['address_rotated'] ) );
+				} else {
 					/* translators: %s: connection name. */
-					: sprintf( __( '%s: the owner rotated the feed address in zFolio. Paste the new address.', 'bristlecone-zfolio' ), $name );
+					$lines[] = sprintf( __( '%s: the owner rotated the feed address in zFolio. Paste the new address.', 'bristlecone-zfolio' ), $name );
+				}
 			}
 
 			if ( (int) $state['secret_rotated'] > 0 && '' !== $connection['webhook_secret'] ) {
-				$lines[] = (int) $state['secret_rotated'] > time()
+				if ( (int) $state['secret_rotated'] > time() ) {
 					/* translators: 1: connection name, 2: date. */
-					? sprintf( __( '%1$s: the webhook secret was rolled in zFolio. Paste the new secret before %2$s, or webhooks will stop arriving.', 'bristlecone-zfolio' ), $name, wp_date( get_option( 'date_format' ), (int) $state['secret_rotated'] ) )
+					$lines[] = sprintf( __( '%1$s: the webhook secret was rolled in zFolio. Paste the new secret before %2$s, or webhooks will stop arriving.', 'bristlecone-zfolio' ), $name, wp_date( get_option( 'date_format' ), (int) $state['secret_rotated'] ) );
+				} else {
 					/* translators: %s: connection name. */
-					: sprintf( __( '%s: the webhook secret was rolled in zFolio. Paste the new secret.', 'bristlecone-zfolio' ), $name );
+					$lines[] = sprintf( __( '%s: the webhook secret was rolled in zFolio. Paste the new secret.', 'bristlecone-zfolio' ), $name );
+				}
 			}
 
 			if ( Connections::webhook_quiet( $connection, $state, time() ) ) {
-				$lines[] = (int) $state['last_webhook'] > 0
+				if ( (int) $state['last_webhook'] > 0 ) {
 					/* translators: 1: connection name, 2: number of days. */
-					? sprintf( __( '%1$s: no webhook has arrived from zFolio in over %2$d days, and this connection checks the feed only when one does. If the feed changed in that time, check the endpoint in zFolio, or choose another Check for Updates setting.', 'bristlecone-zfolio' ), $name, Connections::QUIET_DAYS )
+					$lines[] = sprintf( __( '%1$s: no webhook has arrived from zFolio in over %2$d days, and this connection checks the feed only when one does. If the feed changed in that time, check the endpoint in zFolio, or choose another Check for Updates setting.', 'bristlecone-zfolio' ), $name, Connections::QUIET_DAYS );
+				} else {
 					/* translators: %s: connection name. */
-					: sprintf( __( '%s: this connection checks the feed only when zFolio sends a webhook, but none has arrived yet. Check the endpoint in zFolio, or choose another Check for Updates setting.', 'bristlecone-zfolio' ), $name );
+					$lines[] = sprintf( __( '%s: this connection checks the feed only when zFolio sends a webhook, but none has arrived yet. Check the endpoint in zFolio, or choose another Check for Updates setting.', 'bristlecone-zfolio' ), $name );
+				}
 			}
 
-			if ( 'paused' === $state['status'] || 'revoked' === $state['status'] ) {
-				$lines[] = 'paused' === $state['status']
-					/* translators: %s: connection name. */
-					? sprintf( __( '%s: the feed is paused by its owner in zFolio.', 'bristlecone-zfolio' ), $name )
-					/* translators: %s: connection name. */
-					: sprintf( __( '%s: the feed was turned off in zFolio.', 'bristlecone-zfolio' ), $name );
+			if ( 'paused' === $state['status'] ) {
+				/* translators: %s: connection name. */
+				$lines[] = sprintf( __( '%s: the feed is paused by its owner in zFolio.', 'bristlecone-zfolio' ), $name );
+			} elseif ( 'revoked' === $state['status'] ) {
+				/* translators: %s: connection name. */
+				$lines[] = sprintf( __( '%s: the feed was turned off in zFolio.', 'bristlecone-zfolio' ), $name );
 			}
 		}
 

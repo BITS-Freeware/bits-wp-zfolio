@@ -235,22 +235,4 @@ final class MirrorTest extends TestCase {
 		$this->assertSame( '', Connections::state( $id )['etag'], 'The next sync reads the whole manifest.' );
 		$this->assertNotEmpty( get_option( Mirror::FLUSH ) );
 	}
-
-	/**
-	 * Load a URL's query, as a front-end request would.
-	 *
-	 * @param string $url URL.
-	 */
-	private function go_to( string $url ): void {
-		global $wp, $wp_query, $wp_the_query;
-
-		flush_rewrite_rules( false );
-
-		$_SERVER['REQUEST_URI'] = (string) wp_parse_url( $url, PHP_URL_PATH );
-		$wp_query               = new \WP_Query();
-		$wp_the_query           = $wp_query;
-		$wp->query_vars         = array();
-		$wp->matched_rule       = null;
-		$wp->main();
-	}
 }

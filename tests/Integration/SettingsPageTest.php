@@ -64,7 +64,62 @@ final class SettingsPageTest extends TestCase {
 			'takedown'    => $connection['takedown'],
 			'math'        => $connection['math'],
 			'mirror_slug' => $connection['mirror_slug'],
-		) + ( $connection['mirror'] ? array( 'mirror' => '1' ) : array() );
+		) + ( $connection['mirror'] ? array( 'mirror' => '1' ) : array() ) + ( $connection['site'] ? array( 'site' => '1' ) : array() );
+	}
+
+	public function test_site_mode_needs_mirror_mode(): void {
+		$id     = $this->connection();
+		$result = $this->post( 'save', $id, $this->form( $id, array( 'site' => '1' ) ) );
+
+		$this->assertFalse( $result['ok'] );
+		$this->assertStringContainsString( 'needs Mirror Mode', $result['message'] );
+		$this->assertFalse( Connections::get( $id )['site'] );
+	}
+
+	public function test_only_one_connection_is_in_site_mode(): void {
+		$first  = $this->connection( array( 'mirror' => true, 'site' => true, 'label' => 'Handbook' ) );
+		$second = $this->connection( array( 'mirror' => true, 'mirror_slug' => 'other' ) );
+
+		$result = $this->post( 'save', $second, $this->form( $second, array( 'site' => '1' ) ) );
+
+		$this->assertFalse( $result['ok'] );
+		$this->assertStringContainsString( '“Handbook” is', $result['message'] );
+		$this->assertFalse( Connections::get( $second )['site'] );
+		$this->assertTrue( Connections::get( $first )['site'] );
+	}
+
+	public function test_site_mode_keeps_a_paused_feed_showing(): void {
+		$id     = $this->connection( array( 'mirror' => true ) );
+		$result = $this->post( 'save', $id, $this->form( $id, array( 'site' => '1', 'takedown' => 'hide' ) ) );
+
+		$this->assertTrue( $result['ok'] );
+		$this->assertStringContainsString( 'keeps showing its last content', $result['message'] );
+		$this->assertTrue( Connections::get( $id )['site'] );
+		$this->assertSame( 'keep', Connections::get( $id )['takedown'] );
+		$this->assertNotFalse( wp_next_scheduled( Mirror::HOOK, array( $id ) ) );
+
+		// Once on, the choice is the admin's.
+		$this->post( 'save', $id, $this->form( $id, array( 'takedown' => 'hide' ) ) );
+		$this->assertSame( 'hide', Connections::get( $id )['takedown'] );
+	}
+
+	public function test_site_mode_needs_pretty_permalinks(): void {
+		update_option( 'permalink_structure', '' );
+		$id     = $this->connection( array( 'mirror' => true ) );
+		$result = $this->post( 'save', $id, $this->form( $id, array( 'site' => '1' ) ) );
+
+		$this->assertFalse( $result['ok'] );
+		$this->assertStringContainsString( 'pretty permalinks', $result['message'] );
+	}
+
+	public function test_turning_mirror_mode_off_turns_site_mode_off(): void {
+		$id   = $this->connection( array( 'mirror' => true, 'site' => true ) );
+		$form = $this->form( $id, array() );
+		unset( $form['mirror'] );
+
+		$this->post( 'save', $id, $form );
+
+		$this->assertFalse( Connections::get( $id )['site'] );
 	}
 
 	public function test_clear_content_gives_failed_pages_fresh_tries(): void {

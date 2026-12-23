@@ -12,6 +12,8 @@ namespace Bristlecone\Zfolio\Mirror;
 use Bristlecone\Zfolio\Cache;
 use Bristlecone\Zfolio\Connections;
 use Bristlecone\Zfolio\Render;
+use Bristlecone\Zfolio\Site\Navigation;
+use Bristlecone\Zfolio\Site\Site;
 use Bristlecone\Zfolio\Store;
 use Bristlecone\Zfolio\Sync;
 use WP_Post;
@@ -327,7 +329,7 @@ final class Mirror {
 	public static function robots( array $robots ): array {
 		$post = get_queried_object();
 
-		if ( is_singular( self::TYPE ) && $post instanceof WP_Post && '1' === get_post_meta( $post->ID, self::META_NOINDEX, true ) ) {
+		if ( is_singular( self::TYPE ) && $post instanceof WP_Post && self::noindexed( $post ) ) {
 			return wp_robots_no_robots( $robots );
 		}
 
@@ -515,7 +517,7 @@ final class Mirror {
 
 		self::$done[ $id ] = $mark;
 
-		$status = in_array( $state['status'], array( 'paused', 'revoked' ), true ) && 'hide' === $connection['takedown'] ? 'draft' : 'publish';
+		$status = self::status( $connection, (string) $state['status'] );
 
 		if ( 'new' === $state['status'] || ! empty( $state['pending'] ) ) {
 			return; // Wait for a complete first sync.
@@ -523,18 +525,19 @@ final class Mirror {
 
 		// Only pages that were fetched; one never fetched has nothing to show.
 		$rows = array_values( array_filter( Store::index( $id ), static fn ( array $row ): bool => ! empty( $row['has_html'] ) ) );
-		$tree = Tree::build( (string) $state['kind'], (string) $connection['mirror_slug'], (string) $state['title'], (array) $state['folders'], $rows );
+		$tree = Tree::build( (string) $state['kind'], (string) $connection['mirror_slug'], (string) $state['title'], (array) $state['folders'], $rows, (string) $state['home'], ! empty( $connection['site'] ) ? Site::RESERVED : array() );
 		$hash = array();
 
 		foreach ( $rows as $row ) {
 			$hash[ (string) $row['page_id'] ] = (string) $row['hash'];
 		}
 
-		$existing = self::posts( $id );
-		$writes   = 0;
-		$changed  = array();
-		$ids      = array();
-		$skipped  = false;
+		$existing   = self::posts( $id );
+		$writes     = 0;
+		$changed    = array();
+		$ids        = array();
+		$skipped    = false;
+		$structural = false;
 
 		foreach ( $tree as $key => $node ) {
 			$post      = $existing[ $key ] ?? null;
@@ -572,6 +575,13 @@ final class Mirror {
 				return;
 			}
 
+			$structural = $structural || null === $post
+				|| $post->post_title !== $node['title']
+				|| self::wanted_slug( $post ) !== $node['slug']
+				|| (int) $post->post_parent !== $parent_id
+				|| (int) $post->menu_order !== $node['order']
+				|| $post->post_status !== $status;
+
 			$post_id = self::write( $id, $node, $parent_id, $status, $page_hash, $post );
 
 			++$writes;
@@ -584,8 +594,25 @@ final class Mirror {
 			}
 		}
 
+		// Which post now shows each page, so a page that became a landing
+		// page (or stopped being one) keeps its old address working.
+		$shown_by = array();
+
+		foreach ( $tree as $key => $node ) {
+			if ( '' !== $node['page'] && isset( $ids[ $key ] ) ) {
+				$shown_by[ $node['page'] ] = $ids[ $key ];
+			}
+		}
+
 		foreach ( $existing as $key => $post ) {
 			if ( ! isset( $tree[ $key ] ) ) {
+				$page = (string) get_post_meta( $post->ID, '_bristlecone_zfolio_page', true );
+
+				if ( '' !== $page && isset( $shown_by[ $page ] ) && 'publish' === $post->post_status ) {
+					self::remember_move( $post, $shown_by[ $page ] );
+				}
+
+				$structural = true;
 				Cache::purge_posts( array( $post->ID ) );
 				wp_delete_post( $post->ID, true );
 			}
@@ -595,7 +622,40 @@ final class Mirror {
 			Cache::purge_posts( array_values( array_unique( $changed ) ) );
 		}
 
+		self::$targets = array();
+
+		Site::rebuild( $id );
+		Navigation::sync( $id );
+
+		if ( $structural ) {
+			/**
+			 * Fires when a mirrored connection's pages were added, removed,
+			 * moved, renamed, or reordered, which changes every list and
+			 * menu of its pages.
+			 *
+			 * @param string $id Connection id.
+			 */
+			do_action( 'bristlecone_zfolio_mirror_structure_changed', $id );
+		}
+
 		self::retry_later( $id, $skipped, (int) $state['mirror_retries'] );
+	}
+
+	/**
+	 * The status a connection's mirrored posts should have. A paused or
+	 * turned-off feed follows the connection's takedown setting, except that
+	 * a site-mode feed that was turned off is always taken down: zFolio has
+	 * withdrawn it, and in site mode it is the whole site.
+	 *
+	 * @param array<string,mixed> $connection Settings.
+	 * @param string              $status     Feed status.
+	 */
+	public static function status( array $connection, string $status ): string {
+		if ( 'revoked' === $status && ! empty( $connection['site'] ) ) {
+			return 'draft';
+		}
+
+		return in_array( $status, array( 'paused', 'revoked' ), true ) && 'hide' === $connection['takedown'] ? 'draft' : 'publish';
 	}
 
 	/**
@@ -703,10 +763,12 @@ final class Mirror {
 	/**
 	 * Remember a post's current address before it moves.
 	 *
-	 * @param WP_Post $post Post.
+	 * @param WP_Post $post   Post.
+	 * @param int     $target Post now at the address's content, when not the
+	 *                        same post (one about to be deleted).
 	 */
-	private static function remember_move( WP_Post $post ): void {
-		$path = trim( (string) wp_parse_url( (string) get_permalink( $post ), PHP_URL_PATH ), '/' );
+	private static function remember_move( WP_Post $post, int $target = 0 ): void {
+		$path = self::relative_path( (string) wp_parse_url( (string) get_permalink( $post ), PHP_URL_PATH ) );
 
 		if ( '' === $path ) {
 			return;
@@ -714,7 +776,7 @@ final class Mirror {
 
 		$moved = (array) get_option( self::MOVED, array() );
 		unset( $moved[ $path ] );
-		$moved[ $path ] = $post->ID;
+		$moved[ $path ] = $target > 0 ? $target : $post->ID;
 
 		if ( count( $moved ) > self::MOVED_MAX ) {
 			$moved = array_slice( $moved, -self::MOVED_MAX, null, true );
@@ -731,26 +793,153 @@ final class Mirror {
 			return;
 		}
 
-		$path  = trim( (string) wp_parse_url( (string) ( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_PATH ), '/' ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized,WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- compared, never output.
-		$moved = (array) get_option( self::MOVED, array() );
-		$home  = trim( (string) wp_parse_url( home_url( '/' ), PHP_URL_PATH ), '/' );
+		$path    = self::relative_path( (string) wp_parse_url( (string) ( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_PATH ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized,WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- compared, never output.
+		$moved   = (array) get_option( self::MOVED, array() );
+		$post_id = (int) ( $moved[ $path ] ?? 0 );
 
-		if ( '' !== $home && str_starts_with( $path, $home . '/' ) ) {
-			$path = substr( $path, strlen( $home ) + 1 );
+		if ( 0 === $post_id ) {
+			$post_id = Site::former( $path );
 		}
 
-		$path = rawurldecode( $path );
-
-		if ( ! isset( $moved[ $path ] ) ) {
+		if ( 0 === $post_id ) {
 			return;
 		}
 
-		$post = get_post( (int) $moved[ $path ] );
+		$post = get_post( $post_id );
 
 		if ( $post instanceof WP_Post && self::TYPE === $post->post_type && 'publish' === $post->post_status ) {
 			wp_safe_redirect( (string) get_permalink( $post ), 301 );
 			exit;
 		}
+	}
+
+	/**
+	 * An address's path below the site's home, decoded, without slashes at
+	 * either end, so addresses compare the same however they were written
+	 * and wherever WordPress is installed.
+	 *
+	 * @param string $path URL path.
+	 */
+	public static function relative_path( string $path ): string {
+		$path = trim( $path, '/' );
+		$home = trim( (string) wp_parse_url( home_url( '/' ), PHP_URL_PATH ), '/' );
+
+		if ( '' !== $home ) {
+			if ( $path === $home ) {
+				return '';
+			}
+
+			if ( str_starts_with( $path, $home . '/' ) ) {
+				$path = substr( $path, strlen( $home ) + 1 );
+			}
+		}
+
+		return rawurldecode( $path );
+	}
+
+	/**
+	 * A connection's published mirrored posts, keyed by post id.
+	 *
+	 * @param string $id Connection id.
+	 * @return array<int,WP_Post>
+	 */
+	public static function published( string $id ): array {
+		$out = array();
+
+		foreach ( self::posts( $id ) as $post ) {
+			if ( 'publish' === $post->post_status ) {
+				$out[ $post->ID ] = $post;
+			}
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Each published mirrored post's address below its root, by post id: the
+	 * slugs the feed asked for, joined with slashes, '' for the root. WordPress
+	 * may have changed a post's own slug (it reserves "feed", for one); the
+	 * address keeps the feed's.
+	 *
+	 * @param string $id Connection id.
+	 * @return array<int,string>
+	 */
+	public static function addresses( string $id ): array {
+		$posts = self::published( $id );
+		$root  = self::find( $id, Tree::ROOT );
+		$out   = array();
+
+		if ( null === $root || ! isset( $posts[ $root->ID ] ) ) {
+			return array();
+		}
+
+		$out[ $root->ID ] = '';
+
+		// Parents are written before children, so each pass settles a level.
+		for ( $level = 0, $left = $posts; $left && $level < 64; $level++ ) {
+			foreach ( $left as $post_id => $post ) {
+				if ( isset( $out[ $post_id ] ) ) {
+					unset( $left[ $post_id ] );
+				} elseif ( isset( $out[ (int) $post->post_parent ] ) ) {
+					$parent          = $out[ (int) $post->post_parent ];
+					$slug            = rawurldecode( self::wanted_slug( $post ) );
+					$out[ $post_id ] = '' === $parent ? $slug : $parent . '/' . $slug;
+					unset( $left[ $post_id ] );
+				}
+			}
+		}
+
+		return $out;
+	}
+
+	/**
+	 * The published mirrored post that shows a page, or 0.
+	 *
+	 * @param string $id      Connection id.
+	 * @param string $page_id Page id.
+	 */
+	public static function target( string $id, string $page_id ): int {
+		return self::targets( $id )[ $page_id ] ?? 0;
+	}
+
+	/**
+	 * Whether the feed asks search engines to leave a mirrored post out.
+	 *
+	 * @param WP_Post $post Post.
+	 */
+	public static function noindexed( WP_Post $post ): bool {
+		return self::TYPE === $post->post_type && '1' === get_post_meta( $post->ID, self::META_NOINDEX, true );
+	}
+
+	/**
+	 * Mirrored posts the feed marks noindex, by id.
+	 *
+	 * @return list<int>
+	 */
+	public static function noindexed_ids(): array {
+		return array_map(
+			'intval',
+			get_posts(
+				array(
+					'post_type'      => self::TYPE,
+					'post_status'    => 'publish',
+					'posts_per_page' => -1,
+					'fields'         => 'ids',
+					'no_found_rows'  => true,
+					'meta_key'       => self::META_NOINDEX, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+					'meta_value'     => '1', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+				)
+			)
+		);
+	}
+
+	/**
+	 * The connection a mirrored post belongs to, or ''.
+	 *
+	 * @param WP_Post $post Post.
+	 */
+	public static function connection_of( WP_Post $post ): string {
+		return self::TYPE === $post->post_type ? (string) get_post_meta( $post->ID, self::META_CONN, true ) : '';
 	}
 
 	/**
@@ -828,14 +1017,18 @@ final class Mirror {
 	public static function remove( string $id ): void {
 		$posts = self::posts( $id );
 
-		if ( ! $posts ) {
-			return;
+		if ( $posts ) {
+			Cache::purge_posts( array_map( static fn ( WP_Post $post ): int => $post->ID, array_values( $posts ) ) );
+
+			foreach ( $posts as $post ) {
+				wp_delete_post( $post->ID, true );
+			}
 		}
 
-		Cache::purge_posts( array_map( static fn ( WP_Post $post ): int => $post->ID, array_values( $posts ) ) );
+		self::$targets = array();
 
-		foreach ( $posts as $post ) {
-			wp_delete_post( $post->ID, true );
-		}
+		// Without mirrored pages, there is no site mode or menu to keep.
+		Site::rebuild( $id );
+		Navigation::sync( $id );
 	}
 }

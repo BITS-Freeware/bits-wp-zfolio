@@ -1,0 +1,22 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "bristlecone-zfolio/sidebar",
+	"title": "zFolio Sidebar",
+	"category": "theme",
+	"icon": "list-view",
+	"description": "Show a zFolio feed’s pages as a tree, with links to the previous and next page.",
+	"keywords": [ "zfolio", "contents", "table of contents", "sidebar" ],
+	"textdomain": "bristlecone-zfolio",
+	"attributes": {
+		"connection": { "type": "string", "default": "" },
+		"showPager": { "type": "boolean", "default": true }
+	},
+	"supports": {
+		"html": false,
+		"spacing": { "margin": true, "padding": true },
+		"typography": { "fontSize": true }
+	},
+	"editorScript": "bristlecone-zfolio-site-blocks-editor",
+	"style": "bristlecone-zfolio-site-blocks"
+}
