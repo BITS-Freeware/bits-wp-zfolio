@@ -59,6 +59,8 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 		array( \Bristlecone\Zfolio\Mirror\Mirror::class, 'targets', array() ),
 		array( \Bristlecone\Zfolio\Mirror\Mirror::class, 'runs', array() ),
 		array( \Bristlecone\Zfolio\Sync::class, 'tokens', array() ),
+		array( \Bristlecone\Zfolio\Site\Site::class, 'paths', null ),
+		array( \Bristlecone\Zfolio\Site\Site::class, 'routed', 0 ),
 	);
 
 	protected function setUp(): void {
@@ -99,6 +101,8 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 
 		wp_set_current_user( 0 );
 		unset( $GLOBALS['post'] );
+		$_GET                   = array();
+		$_SERVER['REQUEST_URI'] = '/';
 		$this->reset_caches();
 
 		parent::tearDown();
@@ -311,6 +315,31 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 	protected function reregister_mirror(): void {
 		unregister_post_type( Mirror::TYPE );
 		Mirror::register_type();
+	}
+
+	/**
+	 * Load a URL's query, as a front-end request would.
+	 *
+	 * @param string $url URL, with any query string.
+	 */
+	protected function go_to( string $url ): void {
+		global $wp, $wp_query, $wp_the_query;
+
+		flush_rewrite_rules( false );
+
+		$path  = (string) wp_parse_url( $url, PHP_URL_PATH );
+		$query = (string) wp_parse_url( $url, PHP_URL_QUERY );
+
+		$_GET = array();
+		parse_str( $query, $_GET );
+		$_REQUEST = $_GET;
+
+		$_SERVER['REQUEST_URI'] = $path . ( '' !== $query ? '?' . $query : '' );
+		$wp_query               = new \WP_Query();
+		$wp_the_query           = $wp_query;
+		$wp->query_vars         = array();
+		$wp->matched_rule       = null;
+		$wp->main();
 	}
 
 	/**

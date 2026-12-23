@@ -115,14 +115,19 @@ final class Validator {
 			$id = is_array( $folder ) ? self::str( $folder['id'] ?? null ) : '';
 
 			if ( preg_match( self::FOLDER_ID, $id ) ) {
+				$index          = self::str( $folder['indexPageId'] ?? null );
 				$folders[ $id ] = array(
 					'id'      => $id,
 					'title'   => self::str( $folder['title'] ?? null ),
 					'parents' => self::ids( $folder['parents'] ?? array(), self::FOLDER_ID ),
 					'order'   => is_int( $folder['order'] ?? null ) ? max( 0, $folder['order'] ) : 0,
+					// A landing page the feed doesn't serve is no landing page.
+					'index'   => isset( $pages[ $index ] ) ? $index : '',
 				);
 			}
 		}
+
+		$home = self::str( $data['homePageId'] ?? null );
 
 		return array(
 			'feedId'           => $feed_id,
@@ -130,9 +135,92 @@ final class Validator {
 			'title'            => self::str( $data['title'] ?? null ),
 			'revision'         => $revision,
 			'allowlistVersion' => $allowlist,
+			'home'             => isset( $pages[ $home ] ) ? $home : '',
 			'folders'          => $folders,
 			'pages'            => $pages,
+			'nav'              => self::nav( $data['nav'] ?? array(), $pages, true ),
 		);
+	}
+
+	/**
+	 * Most links in the feed's bar, and in each link's children.
+	 */
+	public const MAX_NAV = 12;
+
+	/**
+	 * Longest link title kept, in characters.
+	 */
+	public const MAX_NAV_TITLE = 100;
+
+	/**
+	 * The feed's bar of links: each a title with a page id or an https
+	 * address, and, one level down only, children of the same shape. A link
+	 * that is neither, or names a page the feed doesn't serve, is left out
+	 * with its children, as zFolio itself does.
+	 *
+	 * @param mixed                             $value  The manifest's nav.
+	 * @param array<string,array<string,mixed>> $pages  Validated pages by id.
+	 * @param bool                              $nested Whether children are read.
+	 * @return list<array{title:string,page:string,url:string,children:list<array{title:string,page:string,url:string,children:array{}}>}>
+	 */
+	private static function nav( mixed $value, array $pages, bool $nested ): array {
+		if ( ! is_array( $value ) || array_values( $value ) !== $value ) {
+			return array();
+		}
+
+		$out = array();
+
+		foreach ( $value as $link ) {
+			if ( count( $out ) >= self::MAX_NAV ) {
+				break;
+			}
+
+			if ( ! is_array( $link ) ) {
+				continue;
+			}
+
+			$title = trim( mb_substr( self::str( $link['title'] ?? null ), 0, self::MAX_NAV_TITLE ) );
+			$page  = self::str( $link['pageId'] ?? null );
+			$url   = self::str( $link['url'] ?? null );
+
+			if ( '' !== $page ) {
+				if ( ! isset( $pages[ $page ] ) ) {
+					continue;
+				}
+
+				$url = '';
+			} elseif ( ! self::https_url( $url ) ) {
+				continue;
+			}
+
+			if ( '' === $title ) {
+				$title = '' !== $page ? (string) $pages[ $page ]['title'] : $url;
+			}
+
+			$out[] = array(
+				'title'    => $title,
+				'page'     => $page,
+				'url'      => $url,
+				'children' => $nested ? self::nav( $link['children'] ?? array(), $pages, false ) : array(),
+			);
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Whether a link address is an absolute https URL with a host.
+	 *
+	 * @param string $url Address.
+	 */
+	private static function https_url( string $url ): bool {
+		if ( strlen( $url ) > 2048 || 1 === preg_match( '/[\s<>"]/', $url ) ) {
+			return false;
+		}
+
+		$parts = wp_parse_url( $url );
+
+		return is_array( $parts ) && 'https' === strtolower( (string) ( $parts['scheme'] ?? '' ) ) && '' !== (string) ( $parts['host'] ?? '' ) && ! isset( $parts['user'] ) && ! isset( $parts['pass'] );
 	}
 
 	/**
