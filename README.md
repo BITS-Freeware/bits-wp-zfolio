@@ -47,6 +47,16 @@ The Bristlecone plugins share one top-level admin menu, **Bristlecone** (slug `b
 
 A new Bristlecone plugin takes the next free priority and adds itself to this table in every plugin.
 
+## Web Pages
+
+Every public page about zFolio Connector, site by site. After each release or any change a visitor can see, check every page on this list and bring it current in the same session, with the release's notes taken from the `readme.txt` changelog. Add a new page here when it is published.
+
+| Site | Page | What It Carries |
+| --- | --- | --- |
+| bristleconeit.com | [https://bristleconeit.com/bristlecone-zfolio/](https://bristleconeit.com/bristlecone-zfolio/) | Product page: features, requirements, links, and release notes |
+| bristleconeit.com | [https://bristleconeit.com/freeware/](https://bristleconeit.com/freeware/) | Freeware list: one-line summary and link (not listed yet) |
+| WordPress.org | [https://wordpress.org/plugins/bristlecone-zfolio/](https://wordpress.org/plugins/bristlecone-zfolio/) | Directory listing, built from `readme.txt` by each release |
+
 ## Security
 
 Please report a vulnerability privately through [GitHub's private vulnerability reporting](https://github.com/BITS-Freeware/bits-wp-zfolio/security/advisories/new), not in a public issue. See [SECURITY.md](SECURITY.md).
