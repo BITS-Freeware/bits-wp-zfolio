@@ -306,6 +306,8 @@ final class Sync {
 				'revision'     => $complete ? $manifest['revision'] : (int) $state['revision'],
 				'etag'         => $complete ? $response->etag : '',
 				'folders'      => $manifest['folders'],
+				'home'         => $manifest['home'],
+				'nav'          => $manifest['nav'],
 				'pending'      => ! $complete,
 				'continue_at'  => $complete ? 0 : $now + $continue_after,
 				'failures'     => $failures,

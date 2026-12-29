@@ -50,6 +50,10 @@ final class Plugin {
 		Rest::register();
 		Webhook\Receiver::register();
 		Mirror\Mirror::register();
+		Site\Site::register();
+		Site\Seo::register();
+		Site\Navigation::register();
+		Site\Blocks::register();
 
 		if ( is_admin() ) {
 			SettingsPage::register();
@@ -102,6 +106,29 @@ final class Plugin {
 			// The mirror's rewrite rules now exist only while a connection
 			// mirrors its pages.
 			Mirror\Mirror::request_flush();
+		}
+
+		if ( '' === $from || version_compare( $from, '1.2.0', '<' ) ) {
+			foreach ( array_keys( Connections::all() ) as $id ) {
+				// Read every manifest again in full, so the front page, the
+				// folders' landing pages, and the feed's links are stored.
+				Connections::update_state( (string) $id, array( 'etag' => '' ) );
+				Cron::schedule( (string) $id, 5 );
+			}
+
+			// Remembered old addresses are now kept decoded and below the
+			// site's home, as visitors' requests are compared.
+			$moved = get_option( Mirror\Mirror::MOVED, null );
+
+			if ( is_array( $moved ) ) {
+				$clean = array();
+
+				foreach ( $moved as $path => $post_id ) {
+					$clean[ Mirror\Mirror::relative_path( '/' . (string) $path ) ] = (int) $post_id;
+				}
+
+				update_option( Mirror\Mirror::MOVED, $clean, false );
+			}
 		}
 	}
 

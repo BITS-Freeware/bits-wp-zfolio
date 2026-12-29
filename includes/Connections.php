@@ -153,6 +153,8 @@ final class Connections {
 			'revision'          => -1,
 			'etag'              => '',
 			'folders'           => array(),
+			'home'              => '',
+			'nav'               => array(),
 			'last_checked'      => 0,
 			'last_changed'      => 0,
 			'last_error'        => '',
@@ -334,6 +336,8 @@ final class Connections {
 			'webhook_secret' => '',
 			'mirror'         => false,
 			'mirror_slug'    => '',
+			'site'           => false,
+			'site_only'      => true,
 		);
 
 		if ( ! in_array( (int) $connection['interval'], self::INTERVALS, true ) ) {
@@ -346,6 +350,10 @@ final class Connections {
 
 		$connection['mirror']      = ! empty( $connection['mirror'] );
 		$connection['mirror_slug'] = sanitize_title( (string) $connection['mirror_slug'] );
+
+		// Site mode serves the mirrored pages at the site's root.
+		$connection['site']      = $connection['mirror'] && ! empty( $connection['site'] );
+		$connection['site_only'] = ! empty( $connection['site_only'] );
 
 		if ( ! Webhook\Signature::valid_secret( (string) $connection['webhook_secret'] ) ) {
 			$connection['webhook_secret'] = '';

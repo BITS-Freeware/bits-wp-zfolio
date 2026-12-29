@@ -1,0 +1,22 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "bristlecone-zfolio/navigation",
+	"title": "zFolio Navigation",
+	"category": "theme",
+	"icon": "menu",
+	"description": "Show a zFolio feed’s links as a menu, with one level of dropdowns.",
+	"keywords": [ "zfolio", "menu", "navigation" ],
+	"textdomain": "bristlecone-zfolio",
+	"attributes": {
+		"connection": { "type": "string", "default": "" }
+	},
+	"supports": {
+		"html": false,
+		"align": [ "wide", "full" ],
+		"spacing": { "margin": true, "padding": true },
+		"typography": { "fontSize": true }
+	},
+	"editorScript": "bristlecone-zfolio-site-blocks-editor",
+	"style": "bristlecone-zfolio-site-blocks"
+}

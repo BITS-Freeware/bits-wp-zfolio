@@ -11,6 +11,7 @@ namespace Bristlecone\Zfolio;
 
 use Bristlecone\Zfolio\Content\Links;
 use Bristlecone\Zfolio\Content\Sanitizer;
+use Bristlecone\Zfolio\Mirror\Mirror;
 
 /**
  * Shared by the block and the shortcode. Content always comes from the
@@ -71,7 +72,7 @@ final class Render {
 
 		$state = Connections::state( $connection_id );
 
-		if ( in_array( $state['status'], array( 'paused', 'revoked' ), true ) && 'hide' === $connection['takedown'] ) {
+		if ( 'draft' === Mirror::status( $connection, (string) $state['status'] ) ) {
 			return self::editor_note( __( 'This zFolio feed is paused or turned off, so this content is hidden.', 'bristlecone-zfolio' ) );
 		}
 

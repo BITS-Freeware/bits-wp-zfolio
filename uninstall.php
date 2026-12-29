@@ -46,7 +46,26 @@ function bristlecone_zfolio_uninstall_site(): void {
 		wp_delete_post( (int) $bristlecone_zfolio_post, true );
 	}
 
-	foreach ( array( 'bristlecone_zfolio_mirror_base', 'bristlecone_zfolio_mirror_moved', 'bristlecone_zfolio_flush_rewrite' ) as $bristlecone_zfolio_option ) {
+	// Site mode's menus: the Navigation menu and the classic menu.
+	$bristlecone_zfolio_navigation = get_option( 'bristlecone_zfolio_navigation', array() );
+	if ( is_array( $bristlecone_zfolio_navigation ) && ! empty( $bristlecone_zfolio_navigation['menu'] ) && wp_get_nav_menu_object( (int) $bristlecone_zfolio_navigation['menu'] ) ) {
+		wp_delete_nav_menu( (int) $bristlecone_zfolio_navigation['menu'] );
+	}
+	$bristlecone_zfolio_navigations = get_posts(
+		array(
+			'post_type'      => 'wp_navigation',
+			'post_status'    => 'any',
+			'posts_per_page' => -1,
+			'fields'         => 'ids',
+			'no_found_rows'  => true,
+			'meta_key'       => '_bristlecone_zfolio_navigation', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+		)
+	);
+	foreach ( $bristlecone_zfolio_navigations as $bristlecone_zfolio_post ) {
+		wp_delete_post( (int) $bristlecone_zfolio_post, true );
+	}
+
+	foreach ( array( 'bristlecone_zfolio_mirror_base', 'bristlecone_zfolio_mirror_moved', 'bristlecone_zfolio_flush_rewrite', 'bristlecone_zfolio_site', 'bristlecone_zfolio_navigation' ) as $bristlecone_zfolio_option ) {
 		delete_option( $bristlecone_zfolio_option );
 	}
 	wp_unschedule_hook( 'bristlecone_zfolio_poll' );

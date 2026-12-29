@@ -1,0 +1,75 @@
+/* zFolio Navigation and zFolio Sidebar. Colors and type come from the theme. */
+.zfolio-nav ul {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.zfolio-nav > ul {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5em 1.5em;
+	align-items: center;
+}
+
+.zfolio-nav li {
+	position: relative;
+}
+
+.zfolio-nav a,
+.zfolio-nav span {
+	display: inline-block;
+	padding: 0.25em 0;
+	color: inherit;
+}
+
+.zfolio-nav [aria-current="page"] {
+	font-weight: 600;
+}
+
+.zfolio-nav .zfolio-nav-sub {
+	display: none;
+	position: absolute;
+	top: 100%;
+	left: 0;
+	z-index: 100;
+	min-width: 12em;
+	padding: 0.5em 1em;
+	background: var(--wp--preset--color--base, #fff);
+	border: 1px solid currentColor;
+}
+
+.zfolio-nav li:hover > .zfolio-nav-sub,
+.zfolio-nav li:focus-within > .zfolio-nav-sub {
+	display: block;
+}
+
+.zfolio-sidebar ul {
+	list-style: none;
+	margin: 0;
+	padding-left: 1em;
+}
+
+.zfolio-sidebar > ul {
+	padding-left: 0;
+}
+
+.zfolio-sidebar li {
+	margin: 0.25em 0;
+}
+
+.zfolio-sidebar [aria-current="page"] {
+	font-weight: 600;
+}
+
+.zfolio-pager {
+	display: flex;
+	justify-content: space-between;
+	gap: 1em;
+	margin-top: 1.5em;
+}
+
+.zfolio-pager-next {
+	margin-left: auto;
+	text-align: right;
+}
